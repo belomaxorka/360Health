@@ -9,7 +9,7 @@
 
 [English version](README.md)
 
-360Health — homebrew-приложение для Xbox 360 в духе *PS3 Health*. Оно читает S.M.A.R.T. внутреннего накопителя и
+360Health — homebrew-приложение для Xbox 360. Оно читает S.M.A.R.T. внутреннего накопителя и
 датчики самой консоли, оценивает их цветом (зелёный / жёлтый / красный) и показывает всё на одном экране с живыми
 температурами. На диск приложение ничего не пишет.
 
@@ -116,6 +116,8 @@ cmake -S tests -B tests/build && cmake --build tests/build && ctest --test-dir t
 - [landaire/LaunchCode](https://github.com/landaire/LaunchCode) — пример работы с SMC
 - [jogolden/testdev](https://github.com/jogolden/testdev) — прототипы экспортов ядра
 - [Xenia](https://github.com/xenia-project/xenia) — ординалы экспортов ядра
+
+Идею 360Health подсказал проект *PS3 Health*.
 
 ## Лицензия
 

@@ -9,7 +9,7 @@
 
 [Русская версия](README.ru.md)
 
-360Health is a homebrew app for the Xbox 360, in the spirit of *PS3 Health*. It reads the internal drive's
+360Health is a homebrew app for the Xbox 360. It reads the internal drive's
 S.M.A.R.T. data and the console's own sensors, grades them green / amber / red, and shows everything on one screen
 with live temperatures. It never writes anything to the drive.
 
@@ -117,6 +117,8 @@ Changes are listed in the [CHANGELOG](CHANGELOG.md).
 - [landaire/LaunchCode](https://github.com/landaire/LaunchCode) — SMC usage reference
 - [jogolden/testdev](https://github.com/jogolden/testdev) — kernel export prototypes
 - [Xenia](https://github.com/xenia-project/xenia) — kernel export ordinals
+
+360Health was inspired by *PS3 Health*.
 
 ## License
 
