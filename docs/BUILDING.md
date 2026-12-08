@@ -38,7 +38,7 @@ make -j$(nproc)
 The script downloads GCC, binutils and newlib from ftp.gnu.org / sourceware.org and checks their SHA-256.
 `make` builds `libxsdk.a`, which titles link.
 
-## 4. Build the probe
+## 4. Build 360Health
 
 From the 360Health checkout (inside WSL, Windows drives are under `/mnt/c/...`):
 
@@ -49,7 +49,7 @@ cmake -S . -B build -G Ninja -DCMAKE_TOOLCHAIN_FILE=$HOME/xsdk/cmake/xsdk.cmake 
 cmake --build build
 ```
 
-Result: `probe/build/probe.xex`.
+Result: `probe/build/360Health.xex`. (The source folder keeps its research-era name, `probe/`.)
 
 ## 5. Run on the console
 
@@ -57,16 +57,16 @@ The console must launch unsigned `.xex` files (RGH/JTAG/DevGL with Aurora, FSD o
 
 1. Upload over FTP, e.g. to `Hdd1:\Apps\360Health\`:
    ```powershell
-   curl.exe -T probe\build\probe.xex "ftp://<console-ip>/Hdd1/Apps/360Health/" --user <ftp-user>
+   curl.exe -T probe\build\360Health.xex "ftp://<console-ip>/Hdd1/Apps/360Health/" --user <ftp-user>
    ```
    (`curl` asks for the password; your FTP client works just as well.)
-2. Launch `probe.xex` from Aurora's file browser. It shows a summary; **Back** exits.
-3. Download the log written beside it:
+2. Launch `360Health.xex` from Aurora's file browser. **LB/RB** switch tabs, **X** saves a report, **B** exits.
+3. Once you have exited (FTP is down while a title runs), download the log and any `360Health-*.txt` report beside it:
    ```powershell
-   curl.exe "ftp://<console-ip>/Hdd1/Apps/360Health/probe.log" --user <ftp-user> -o probe.log
+   curl.exe "ftp://<console-ip>/Hdd1/Apps/360Health/360Health.log" --user <ftp-user> -o 360Health.log
    ```
 
-If the console hangs, power it off and fetch `probe.log` anyway: every line is written as it happens, so the
+If the console hangs, power it off and fetch `360Health.log` anyway: every line is written as it happens, so the
 last line names the step that hung.
 
 ## 6. Kernel reverse engineering (optional, research)

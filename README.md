@@ -22,8 +22,9 @@ health of the internal hard drive and the console itself:
 | HDD | S.M.A.R.T. attributes, thresholds, overall status | ATA `SMART` (`0xB0`) | ✅ works (RGH) |
 | DVD | Drive model / firmware | SCSI `INQUIRY` | planned |
 
-> ⚠️ **Project status: research.** The [`probe`](probe/) already reads S.M.A.R.T. on a retail-kernel RGH
-> console through the kernel's `IOCTL_IDE_PASS_THROUGH`; the full app is next. See [docs/research.md](docs/research.md).
+> ⚠️ **Project status: early.** 360Health reads S.M.A.R.T. on a retail-kernel RGH console through the kernel's
+> `IOCTL_IDE_PASS_THROUGH` and shows it with live temperatures; other consoles are untested.
+> See [docs/research.md](docs/research.md).
 
 ## Safety
 
@@ -51,11 +52,23 @@ security sector is never touched.
 
 Tested on something not listed? Please open a [probe report](../../issues/new?template=probe-report.md).
 
-## Usage (probe)
+## Usage
 
-1. Copy `probe.xex` to a folder on the console, e.g. over FTP from Aurora.
-2. Launch it. It writes `probe.log` next to itself and shows a summary; **Back** exits.
-3. Grab `probe.log` over FTP and attach it to an issue.
+1. Copy `360Health.xex` to a folder on the console, e.g. over FTP from Aurora.
+2. Launch it. Three tabs, each with a colour grade (green good, amber caution, red bad):
+   - **HDD**: model, serial, firmware, capacity, the drive's own SMART verdict, power-on time, sector counters and
+     the full SMART table, graded the way CrystalDiskInfo grades it;
+   - **Thermals**: CPU, GPU, EDRAM and board temperatures, refreshed every second, with the session's min / max and
+     the last minute as a graph;
+   - **System**: kernel, SMC version, power-on reason, tray, AV cable, orientation.
+
+   | Button | Action |
+   |---|---|
+   | **LB / RB** or D-pad ←/→ | Switch tab |
+   | D-pad ↑/↓ | Scroll the SMART table |
+   | **X** | Save a text report, `360Health-YYYYMMDD-HHMMSS.txt`, beside the `.xex` |
+   | **B** or **Back** | Exit |
+3. The report (the drive serial masked) and `360Health.log` are there to attach to an issue.
 
 ## Roadmap
 
@@ -64,7 +77,7 @@ Tested on something not listed? Please open a [probe report](../../issues/new?te
 - [x] Working ATA path on a retail kernel (RGH, 17559): IDENTIFY + SMART data/thresholds
 - [ ] Same on DevGL
 - [x] CI builds and tagged releases ([CHANGELOG](CHANGELOG.md))
-- [ ] Main app: HDD / Thermals / System tabs, report export
+- [x] Main app: HDD / Thermals / System tabs, health grades, live temperatures, report export (0.4.0)
 - [ ] DVD drive info
 - [ ] Release builds
 

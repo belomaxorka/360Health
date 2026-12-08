@@ -5,6 +5,27 @@ and versions follow [Semantic Versioning](https://semver.org/) (0.x: research, a
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-08
+
+The probe becomes the app: `360Health.xex`.
+
+### Added
+- Tabs: **HDD**, **Thermals** and **System**, switched with LB / RB or the D-pad.
+- Colour health grades (good / caution / bad) for the drive, each temperature, each tab and the console overall.
+- HDD tab: identity, the drive's own SMART verdict, power-on time, power cycles, sector counters and the full SMART
+  table, scrollable with the D-pad.
+- Live temperatures: the SMC is read once a second; each sensor shows a bar, the session's min / max and the last
+  60 seconds as a graph. The tray state and orientation are read again every second too.
+- **X** saves a text report, `360Health-YYYYMMDD-HHMMSS.txt`, beside the `.xex`; the drive serial is masked to its last
+  four characters.
+
+### Changed
+- The title is `360Health.xex` (was `probe.xex`), its log `360Health.log`; release assets follow.
+- The `\Device` object listing runs only when a `devices.txt` sits beside the `.xex`: its prototypes are unconfirmed.
+- The security-sector check no longer writes the serial to the log.
+- SMART temperature attributes (BE, C2) show their raw value as current °C and lifetime range, not a packed number.
+- The log records how many SMC queries ran and how long they took.
+
 ## [0.3.0] - 2026-12-08
 
 ### Added
@@ -42,6 +63,7 @@ the drive. Tested only, never published as a binary; superseded by 0.3.0.
 - Repository: README (EN/RU), MIT license, research notes, issue template.
 - First probe draft for the Microsoft XDK (never built; replaced in 0.2.0).
 
-[Unreleased]: https://github.com/belomaxorka/360Health/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/belomaxorka/360Health/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/belomaxorka/360Health/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/belomaxorka/360Health/compare/v0.1.0...v0.3.0
 [0.1.0]: https://github.com/belomaxorka/360Health/releases/tag/v0.1.0

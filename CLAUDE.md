@@ -16,7 +16,7 @@ with a script file; Git Bash mangles absolute paths, so set `MSYS_NO_PATHCONV=1`
 cd probe
 cmake -S . -B build -G Ninja -DCMAKE_TOOLCHAIN_FILE=$HOME/xsdk/cmake/xsdk.cmake \
   -DXSDK_TOOLCHAIN=$HOME/xsdk-gcc -DCMAKE_BUILD_TYPE=RelWithDebInfo
-cmake --build build          # -> probe/build/probe.xex
+cmake --build build          # -> probe/build/360Health.xex
 ```
 
 Code builds with `-Wall -Wextra -Werror`. `xenia_scan` warnings at link time concern the Xenia emulator only.
@@ -42,8 +42,8 @@ RGH on kernel 2.0.17559 with FTP from Aurora. Credentials live in `%USERPROFILE%
 never ask for, read, print or type the password.
 
 ```
-curl.exe -s --netrc --ftp-create-dirs -T probe\build\probe.xex "ftp://<console-ip>/Hdd1/Apps/360Health/probe.xex"
-curl.exe -s --netrc "ftp://<console-ip>/Hdd1/Apps/360Health/probe.log" -o logs\probe-rgh-N.log
+curl.exe -s --netrc --ftp-create-dirs -T probe\build\360Health.xex "ftp://<console-ip>/Hdd1/Apps/360Health/360Health.xex"
+curl.exe -s --netrc "ftp://<console-ip>/Hdd1/Apps/360Health/360Health.log" -o logs\360Health-rgh-N.log
 ```
 
 The owner launches the `.xex` from Aurora (Hdd1 > Apps > 360Health) and exits with **B**; FTP is down while a

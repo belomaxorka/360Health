@@ -73,6 +73,21 @@ Data notes:
   have the two bytes of every word swapped.
 - SMART table: 30 entries × 12 bytes from offset 2: `id, flags(2), current, worst, raw[6], reserved`.
 
+## Health grades (360Health 0.4.0)
+
+What the colour grades mean, so a report can be read against them.
+
+- **HDD**, as CrystalDiskInfo grades: **bad** if any attribute's current value is at or below its non-zero threshold,
+  or `SMART RETURN STATUS` answers `F4/2C` (threshold exceeded); **caution** if the raw value of Reallocated Sectors
+  (05), Pending Sectors (C5) or Offline Uncorrectable (C6) is above zero (low 32 bits only: some drives keep other
+  numbers in the high bytes); else **good**. No SMART data is **unknown**.
+- **Temperatures** — rules of thumb, not SMC limits ❓: CPU, GPU and EDRAM caution from 80 °C and bad from 90 °C;
+  the board sensor caution from 60 °C and bad from 70 °C. Console A idles at CPU ~56, GPU ~52, EDRAM ~49, board ~40.
+  The SMC's own shutdown temperatures are not known for certain; the thresholds should move once they are.
+- **Overall** is the worse of HDD and temperatures; unknown counts as nothing known.
+
+A temperature reading of 0 or above 150 °C is dropped as not a reading.
+
 ## 3. DVD drive — planned
 
 `\Device\Cdrom0`, SCSI `INQUIRY` (`0x12`) via `IOCTL_SCSI_PASS_THROUGH_DIRECT` → vendor / model /
@@ -96,6 +111,7 @@ Step 2 starts only after step 1 gives a clean log (no hang, IDENTIFY matches the
 | Date | Console | Kernel | Finding |
 |---|---|---|---|
 | 2026-12-08 | A: RGH, stock 500 GB | 2.0.17559.0 | **ATA pass-through works.** See run 1 below |
+| 2026-12-08 | A: RGH, stock 500 GB | 2.0.17559.0 | 360Health 0.4.0 UI, live temps and report export work. Run 3 |
 
 ### Run 1 — 2026-12-08, console A (RGH, probe 0.2.0)
 
@@ -107,7 +123,7 @@ Step 2 starts only after step 1 gives a clean log (no hang, IDENTIFY matches the
 - **`IOCTL_IDE_PASS_THROUGH` (0x4D028) ✅** with the original Xbox layout (8-byte IDEREGS, size, pointer;
   data buffer from `MmAllocatePhysicalMemoryEx`), through `NtDeviceIoControlFile` on that handle:
   - `IDENTIFY DEVICE` → ST500LM012 HN-M500MBB (Seagate Momentus SpinPoint M8, a Samsung design Seagate took over), fw 2BA30001, 500.1 GB, SMART supported + enabled.
-  - `SMART READ DATA` (B0/D0) and `SMART READ THRESHOLDS` (B0/D1) → full tables (23 attributes).
+  - `SMART READ DATA` (B0/D0) and `SMART READ THRESHOLDS` (B0/D1) → full tables (22 attributes).
   - `SMART RETURN STATUS` (B0/DA) → `0xC000016B` when sent **with** a 512-byte buffer. 0.3.0 sends it with none.
 - SMART on this drive: 0 reallocated / pending / uncorrectable / CRC; temperature attribute C2 packs
   current/min/max = 36/27/54 °C into raw bytes 0/2/4. Power-On Hours raw = 40 with 1179 power cycles —
@@ -127,3 +143,18 @@ Step 2 starts only after step 1 gives a clean log (no hang, IDENTIFY matches the
   controller 1, so the slot was not the 0.2.0 bug; Back being held back by XAM is the likely cause (unconfirmed). B is the
   reliable exit.
 - Clean exit: the log ends with `exit: status 0`.
+
+### Run 3 — 2026-12-08, console A (RGH, 360Health 0.4.0)
+
+- Tabs, grades, live temperatures and the X report all worked; the owner saw no problem. Clean exit (`exit: status 0`)
+  on B.
+- 99 temperature readings in a row, one a second, none failed or implausible. Session: CPU 54.0-57.1, GPU 50.4-54.3,
+  EDRAM 47.9-49.6, board 39.6-39.9 °C; CPU and GPU cool down from launch while 360Health runs.
+- The report, `360Health-20261208-230300.txt`, matched the log: the same 22 SMART attributes, health GOOD, drive
+  self-status PASSED, the serial masked. `localtime` gave the console's local time for its name.
+- The display: 1280x720 scaled to the 1920x1080 output.
+- Found: the tray state was read once at launch, so opening the tray did not show. 0.4.0's next build reads the tray
+  and orientation (`0x0A`, `0x17`) with the temperatures every second, and logs how long SMC queries take, to put a
+  number on the cost of polling.
+- Second run of that build: the tray state follows the tray within the second, and the owner saw no other change.
+  The log with the SMC timings was not fetched (FTP down); the next run on a console should collect it.

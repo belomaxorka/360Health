@@ -50,13 +50,13 @@ jobs:
       - name: Build libxsdk
         run: make -C xsdk -j"$(nproc)" build/libxsdk.a TOOLCHAIN="$GITHUB_WORKSPACE/xsdk-gcc/bin/powerpc-xsdk-elf-"
 
-      - name: Build probe
+      - name: Build 360Health
         run: |
           cmake -S probe -B probe/build -G Ninja \
             -DCMAKE_TOOLCHAIN_FILE="$GITHUB_WORKSPACE/xsdk/cmake/xsdk.cmake" \
             -DXSDK_TOOLCHAIN="$GITHUB_WORKSPACE/xsdk-gcc" -DCMAKE_BUILD_TYPE=RelWithDebInfo
           cmake --build probe/build
-          ls -l probe/build/probe.xex
+          ls -l probe/build/360Health.xex
 
       - name: Check the version matches the tag
         if: startsWith(github.ref, 'refs/tags/v')
@@ -66,8 +66,8 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: probe-xex
-          path: probe/build/probe.xex
+          name: 360Health-xex
+          path: probe/build/360Health.xex
           if-no-files-found: error
 
   release:
@@ -81,14 +81,14 @@ jobs:
 
       - uses: actions/download-artifact@v4
         with:
-          name: probe-xex
+          name: 360Health-xex
           path: dist
 
       - name: Package
         run: |
           version="${GITHUB_REF_NAME#v}"
           mkdir -p "pkg/360Health"
-          cp dist/probe.xex README.md LICENSE CHANGELOG.md "pkg/360Health/"
+          cp dist/360Health.xex README.md LICENSE CHANGELOG.md "pkg/360Health/"
           (cd pkg && zip -r "../360Health-$version.zip" 360Health)
           # The release notes are this version's CHANGELOG section.
           # index() rather than a regex: awks disagree on "\[" in dynamic regexes.
@@ -105,5 +105,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           version="${GITHUB_REF_NAME#v}"
-          gh release create "$GITHUB_REF_NAME" "360Health-$version.zip" dist/probe.xex \
+          gh release create "$GITHUB_REF_NAME" "360Health-$version.zip" dist/360Health.xex \
             --title "360Health $version" --notes-file notes.md --prerelease --verify-tag

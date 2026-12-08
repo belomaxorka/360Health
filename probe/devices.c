@@ -1,10 +1,10 @@
-// Lists kernel object directories. The prototypes are the original Xbox's and unconfirmed on the 360, so main.c runs
-// this stage last: a crash here loses nothing the other stages found.
+// Lists kernel object directories into the log. The prototypes are the original Xbox's and unconfirmed on the 360, so
+// this runs only when devices.txt is beside the .xex.
 #include <stdint.h>
 #include <string.h>
 
 #include "kx.h"
-#include "report.h"
+#include "health.h"
 #include "xsdk/log.h"
 
 typedef struct {
@@ -46,14 +46,13 @@ static void list_directory(const char *path)
 			(char)(type >> 8), (char)type, (unsigned)type);
 	}
 	xsdk_log_write("devices: %s: %d entries, ended with 0x%08X", path, count, (unsigned)status);
-	report("Objects in %s: %d", path, count);
 	NtClose(directory);
 }
 
-void probe_devices(void)
+void devices_log(void)
 {
 	if (!kx.nt_open_directory_object || !kx.nt_query_directory_object) {
-		report("Devices: directory exports not found");
+		xsdk_log_write("devices: directory exports not found");
 		return;
 	}
 	list_directory("\\Device");

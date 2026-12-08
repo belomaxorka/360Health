@@ -1,5 +1,6 @@
 #include "kx.h"
 
+#include <stdio.h>
 #include <string.h>
 
 #include "xsdk/log.h"
@@ -44,4 +45,16 @@ void kx_ansi(ANSI_STRING *string, const char *text)
 	string->length = (uint16_t)length;
 	string->maximum_length = (uint16_t)(length + 1);
 	string->pointer = text;
+}
+
+void kx_log_hex(const void *data, size_t length)
+{
+	const unsigned char *bytes = data;
+	for (size_t offset = 0; offset < length; offset += 16) {
+		char line[16 * 3 + 16 + 16];
+		int n = snprintf(line, sizeof line, "  %04X:", (unsigned)offset);
+		for (size_t i = 0; i < 16 && offset + i < length; i++)
+			n += snprintf(line + n, sizeof line - (size_t)n, " %02X", bytes[offset + i]);
+		xsdk_log_write("%s", line);
+	}
 }
