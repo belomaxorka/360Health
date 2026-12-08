@@ -37,6 +37,15 @@ const char *tray_name(uint8_t tray)
 	return trays[tray % 5];
 }
 
+// Not the SMC's but the kernel's: it writes the board into the top nibble of XboxHardwareInfo->Flags at boot
+// (xkelib kernel/console_type.h, CONSOLE_TYPE_*). 0 to 3 are the phats, 4 to 6 the slims.
+const char *board_name(uint32_t hardware_flags)
+{
+	static const char *const boards[] = { "Xenon", "Zephyr", "Falcon", "Jasper", "Trinity", "Corona", "Winchester" };
+	const uint32_t type = hardware_flags >> 28;
+	return type < sizeof boards / sizeof boards[0] ? boards[type] : "unknown";
+}
+
 const char *sensor_name(int sensor)
 {
 	static const char *const names[SENSORS] = { "CPU", "GPU", "EDRAM", "Board" };

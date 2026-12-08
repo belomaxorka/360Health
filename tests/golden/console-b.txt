@@ -49,6 +49,7 @@ Board     40.9    40.3    41.3   GOOD
 
 [System]
 Kernel:            2.0.17559.0
+Motherboard:       Xenon
 Hardware flags:    0x00000223 (6 CPU threads, PCI bridge rev 0x02)
 SMC version:       1.51
 Power-on reason:   0x11

@@ -564,6 +564,8 @@ static void draw_system(const UiState *ui, const SystemInfo *system, uint64_t no
 	field(x, y, system->kernel_known ? TEXT_ARGB : LABEL_ARGB, "Kernel", system->kernel_known ? value : "unknown");
 	y += row;
 	if (system->hardware_known) {
+		field(x, y, TEXT_ARGB, "Motherboard", board_name(system->hardware_flags));
+		y += row;
 		snprintf(value, sizeof value, "0x%08X", (unsigned)system->hardware_flags);
 		field(x, y, TEXT_ARGB, "Hardware flags", value);
 		y += row;
