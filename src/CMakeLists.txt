@@ -31,4 +31,4 @@ if(xsdk_commit)
 	target_compile_definitions(360Health PRIVATE XSDK_COMMIT="${xsdk_commit}")
 endif()
 
-xsdk_add_xex(360Health NAME "360Health" VERSION 0.5.0.0)
+xsdk_add_xex(360Health NAME "360Health" VERSION 0.6.0.0)

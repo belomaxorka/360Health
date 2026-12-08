@@ -5,7 +5,11 @@ and versions follow [Semantic Versioning](https://semver.org/) (0.x: research, a
 
 ## [Unreleased]
 
-Diagnostic logging split from user output, tested on consoles A and B; the repository tidied for a public release.
+## [0.6.0] - 2026-12-09
+
+Motherboard revision, DVD drive model and firmware, and the boot image (JTAG/RGH1/RGH2/RGH3) with the DashLaunch
+version, all read-only; diagnostic logging split from user output, a hang trail and host tests; the repository tidied
+for a public release.
 
 ### Added
 - Motherboard on the System tab and in the report (Xenon, Zephyr, Falcon, Jasper, Trinity, Corona, Winchester),
@@ -169,7 +173,8 @@ the drive. Tested only, never published as a binary; superseded by 0.3.0.
 - Repository: README (EN/RU), MIT license, research notes, issue template.
 - First probe draft for the Microsoft XDK (never built; replaced in 0.2.0).
 
-[Unreleased]: https://github.com/belomaxorka/360Health/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/belomaxorka/360Health/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/belomaxorka/360Health/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/belomaxorka/360Health/compare/v0.4.1...v0.5.0
 [0.4.1]: https://github.com/belomaxorka/360Health/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/belomaxorka/360Health/compare/v0.3.0...v0.4.0

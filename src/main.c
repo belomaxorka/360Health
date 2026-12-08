@@ -17,7 +17,7 @@
 #include "xsdk/present.h"
 #include "xsdk/text.h"
 
-#define APP_VERSION "0.5.0"
+#define APP_VERSION "0.6.0"
 
 #ifndef XSDK_COMMIT
 #define XSDK_COMMIT "unknown"
