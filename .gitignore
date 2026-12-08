@@ -1,0 +1,38 @@
+# Visual Studio 2010 / XDK build output
+[Dd]ebug/
+[Rr]elease/
+[Pp]rofile/
+Release_LTCG/
+*.obj
+*.pdb
+*.ilk
+*.exe
+*.xex
+*.xdb
+*.map
+*.pch
+*.ipch
+*.idb
+*.tlog
+*.lastbuildstate
+*.log
+*.sdf
+*.opensdf
+*.suo
+*.user
+*.aps
+ipch/
+obj/
+
+# Never commit XDK files
+xdk/
+XboxSDK/
+*.lib
+
+# Disassembly databases / kernel dumps (copyrighted)
+*.idb
+*.i64
+*.gpr
+*.rep/
+xboxkrnl*.exe
+*.bin
