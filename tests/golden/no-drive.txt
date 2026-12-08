@@ -1,0 +1,23 @@
+360Health 0.0.0-test report
+Saved:             2026-12-09 12:00:00 (console time)
+Overall:           UNKNOWN
+
+[Hard drive]  UNKNOWN
+No hard drive found (open: 0xC0000034); the object way failed too, 0xC0000034, after 2 tries
+
+[Thermals]  UNKNOWN
+No temperature readings from the SMC.
+
+[System]
+Kernel:            unknown
+SMC:               not available
+
+[Diagnostics]
+Last run:          exited normally (or no trail)
+Diagnostic log:    off (put debug.txt beside the .xex to keep 360Health.log)
+
+Grades: HDD by SMART thresholds and sector counters (as CrystalDiskInfo) and, for an SSD, life used
+(caution from 90%, bad from 100%); temperatures by rules of thumb, CPU/GPU/EDRAM caution from 80 C,
+bad from 90 C, board 60 C / 70 C. "approx." values come from vendor SMART attributes, not the ATA
+Device Statistics log.
+https://github.com/belomaxorka/360Health

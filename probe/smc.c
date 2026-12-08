@@ -1,4 +1,5 @@
-// Read-only SMC queries (free60.org/Hardware/Console/SMC, landaire/LaunchCode smc.cpp).
+// Read-only SMC queries (free60.org/Hardware/Console/SMC, landaire/LaunchCode smc.cpp). What the answers mean is
+// smc_parse.c's.
 #include <stdbool.h>
 #include <stdint.h>
 #include <string.h>
@@ -7,9 +8,6 @@
 #include "health.h"
 #include "kx.h"
 #include "hlog.h"
-
-// Queries only. 0x8x and 0x9x set power, LEDs, fans and the tray, and are never sent.
-static const uint8_t READ_COMMANDS[] = { 0x01, 0x04, 0x07, 0x0A, 0x0F, 0x12, 0x16, 0x17 };
 
 // How long the SMC's answers take, to know what polling it costs (docs/research.md, run 3).
 static uint32_t smc_calls;
@@ -25,10 +23,7 @@ static uint64_t microseconds(void)
 
 static bool smc_query(uint8_t command, uint8_t reply[16])
 {
-	bool allowed = false;
-	for (size_t i = 0; i < sizeof READ_COMMANDS; i++)
-		allowed |= READ_COMMANDS[i] == command;
-	if (!allowed || !kx.hal_send_smc_message)
+	if (!smc_allowed(command) || !kx.hal_send_smc_message)
 		return false;
 	// The kernel copies 16 bytes each way; aligned as XDK titles align them.
 	uint8_t request[16] __attribute__((aligned(16))) = { command };
@@ -43,27 +38,6 @@ static bool smc_query(uint8_t command, uint8_t reply[16])
 	return true;
 }
 
-const char *av_pack_name(uint8_t value)
-{
-	switch (value) {
-	case 0x1F: return "HDMI";
-	case 0x13: return "HDMI + audio";
-	case 0x0F: return "Component";
-	case 0x5B: return "VGA";
-	case 0x43: return "Composite (TV)";
-	case 0x4F: return "Composite (HD)";
-	// Seen on console B (SMC 1.51) with a composite (RCA) cable: older SMCs number the packs their own way.
-	case 0x03: return "Composite";
-	default: return "unknown";
-	}
-}
-
-const char *tray_name(uint8_t tray)
-{
-	static const char *const trays[] = { "open", "unknown", "closed", "opening", "closing" };
-	return trays[tray % 5];
-}
-
 void smc_read_system(SystemInfo *info)
 {
 	if (!kx.hal_send_smc_message) {
@@ -71,11 +45,11 @@ void smc_read_system(SystemInfo *info)
 		return;
 	}
 	uint8_t reply[16];
-	for (size_t i = 0; hlog_dumps() && i < sizeof READ_COMMANDS; i++) {
-		hlog_step("smc: command %02X", READ_COMMANDS[i]);
-		if (!smc_query(READ_COMMANDS[i], reply))
+	for (size_t i = 0; hlog_dumps() && i < SMC_READ_COMMANDS; i++) {
+		hlog_step("smc: command %02X", smc_read_commands[i]);
+		if (!smc_query(smc_read_commands[i], reply))
 			continue;
-		HLOG_D("smc: command 0x%02X:", READ_COMMANDS[i]);
+		HLOG_D("smc: command 0x%02X:", smc_read_commands[i]);
 		hlog_hex(reply, sizeof reply);
 	}
 	hlog_step("smc: read system state");
@@ -127,12 +101,6 @@ void smc_log_stats(void)
 			(unsigned long)(smc_total_us / smc_calls), (unsigned long)smc_longest_us);
 }
 
-const char *sensor_name(int sensor)
-{
-	static const char *const names[SENSORS] = { "CPU", "GPU", "EDRAM", "Board" };
-	return sensor >= 0 && sensor < SENSORS ? names[sensor] : "?";
-}
-
 bool thermals_sample(Thermals *thermals)
 {
 	uint8_t reply[16];
@@ -140,49 +108,5 @@ bool thermals_sample(Thermals *thermals)
 		thermals->failures++;
 		return false;
 	}
-	float celsius[SENSORS];
-	for (int s = 0; s < SENSORS; s++) {
-		// Little-endian 8.8 fixed point.
-		celsius[s] = (float)(reply[2 * s + 1] | reply[2 * s + 2] << 8) / 256.0f;
-		// An answer of zeros, or one out of any range a working sensor gives, is not a reading.
-		if (celsius[s] <= 0.0f || celsius[s] > 150.0f) {
-			if (thermals->failures++ < 5)
-				HLOG_E("smc: implausible temperature %d: %.2f", s, (double)celsius[s]);
-			return false;
-		}
-	}
-	const uint32_t slot = thermals->samples % THERMAL_HISTORY;
-	for (int s = 0; s < SENSORS; s++) {
-		thermals->now[s] = celsius[s];
-		if (!thermals->known || celsius[s] < thermals->min[s])
-			thermals->min[s] = celsius[s];
-		if (!thermals->known || celsius[s] > thermals->max[s])
-			thermals->max[s] = celsius[s];
-		thermals->history[s][slot] = celsius[s];
-	}
-	if (!thermals->known)
-		HLOG_I("smc: temps CPU %.1f, GPU %.1f, EDRAM %.1f, board %.1f C", (double)celsius[0],
-			(double)celsius[1], (double)celsius[2], (double)celsius[3]);
-	thermals->known = true;
-	thermals->samples++;
-	return true;
-}
-
-// Rules of thumb, not SMC limits (docs/research.md, "Health grades"): the chips run 45-75 C under load on a working
-// console, so 80 is worth a look and 90 is near where it shuts down; the board sensor runs about 20 C cooler.
-Grade sensor_grade(int sensor, float celsius)
-{
-	const float caution = sensor == SENSOR_BOARD ? 60.0f : 80.0f;
-	const float bad = sensor == SENSOR_BOARD ? 70.0f : 90.0f;
-	return celsius >= bad ? GRADE_BAD : celsius >= caution ? GRADE_CAUTION : GRADE_GOOD;
-}
-
-Grade thermals_grade(const Thermals *thermals)
-{
-	if (!thermals->known)
-		return GRADE_UNKNOWN;
-	Grade grade = GRADE_GOOD;
-	for (int s = 0; s < SENSORS; s++)
-		grade = grade_worst(grade, sensor_grade(s, thermals->now[s]));
-	return grade;
+	return thermals_add(thermals, reply);
 }

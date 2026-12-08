@@ -1,0 +1,82 @@
+360Health 0.0.0-test report
+Saved:             2026-12-09 12:00:00 (console time)
+Overall:           BAD
+
+[Hard drive]  BAD
+Model:             WDC WD10SPZX-00Z10T0 EXTENDED MODEL NAME
+Serial:            ****************6789 (masked)
+Firmware:          ABCDEFGH
+Capacity:          144115188.1 GB (281474976710655 sectors)
+SMART:             supported, enabled
+Drive self-status: FAILING
+Health:            BAD (Drive reports a SMART threshold exceeded)
+Type:              SSD (TRIM)
+Temperature:       85 C (lifetime min 30, max 90)
+Power-on time:     4294967295 h
+Life used:         255%  (Device Statistics)
+Data written:      72057.59 TB  (Device Statistics)
+Device Statistics: pages 00 01 05 07 (log of 8 pages)
+  Power-on hours:          4294967295
+  Logical sectors written: 17592186044415
+  Logical sectors read:    17592186044415
+  Temperature:             85 C
+  Lifetime temperature:    -40 to 125 C
+  Percentage used:         255%
+
+ID  Attribute                    Cur  Wst  Thr  Raw              State
+01  Raw Read Error Rate          253  253   10  281474976710655  GOOD
+02  Throughput Performance       253  253   10  281474976710655  GOOD
+03  Spin-Up Time                 253  253  254  281474976710655  BAD
+04  Start/Stop Count             253  253   10  281474976710655  GOOD
+05  Reallocated Sectors          253  253   10  281474976710655  CAUTION
+07  Seek Error Rate              253  253   10  281474976710655  GOOD
+08  Seek Time Performance        253  253   10  281474976710655  GOOD
+09  Power-On Hours               253  253   10  281474976710655  GOOD
+0A  Spin Retry Count             253  253   10  281474976710655  GOOD
+0B  Calibration Retry Count      253  253   10  281474976710655  GOOD
+0C  Power Cycle Count            253  253   10  281474976710655  GOOD
+B1  Wear Leveling Count            5  253   10  0                BAD
+B3  Used Reserved Blocks         253  253   10  281474976710655  GOOD
+B5  Program Fail Count           253  253   10  281474976710655  GOOD
+B6  Erase Fail Count             253  253   10  281474976710655  GOOD
+B7  Runtime Bad Blocks           253  253   10  281474976710655  GOOD
+BB  Reported Uncorrectable       253  253   10  281474976710655  GOOD
+BC  Command Timeout              253  253   10  281474976710655  GOOD
+BD  High Fly Writes              253  253   10  281474976710655  GOOD
+BE  Airflow Temperature          253  253   10  99 C             GOOD
+C0  Power-off Retract Count      253  253   10  281474976710655  GOOD
+C2  Temperature                  253  253   10  85 C (30-90)     GOOD
+C3  Hardware ECC Recovered       253  253   10  281474976710655  GOOD
+C4  Reallocation Events          253  253   10  281474976710655  GOOD
+C5  Pending Sectors              253  253   10  281474976710655  CAUTION
+C6  Offline Uncorrectable        253  253   10  281474976710655  CAUTION
+C7  UDMA CRC Errors              253  253   10  281474976710655  GOOD
+F1  Total LBAs Written           253  253   10  281474976710655  GOOD
+FA  Vendor specific              253  253   10  281474976710655  GOOD
+FF  Vendor specific              253  253   10  281474976710655  GOOD
+
+[Thermals]  BAD
+Sensor     Now     Min     Max   (C; min / max over 65 readings, one a second)
+CPU      111.7   105.0   145.0   BAD
+GPU       83.2    69.9   109.9   CAUTION
+EDRAM    100.0    80.0   120.0   BAD
+Board     76.7    50.0    90.0   BAD
+
+[System]
+Kernel:            2.0.65535.65535
+Hardware flags:    0xFFFFFFFF (255 CPU threads, PCI bridge rev 0xFF)
+SMC version:       255.255
+Power-on reason:   0xFF
+Tray:              closing
+AV pack:           0x4F (Composite (HD))
+Orientation:       horizontal
+
+[Diagnostics]
+Last run:          did not exit normally; stopped at: disk: [handle] ATA B0/D5 log 04, 8 pages
+Diagnostic log:    on (debug.txt)
+
+Grades: HDD by SMART thresholds and sector counters (as CrystalDiskInfo) and, for an SSD, life used
+(caution from 90%, bad from 100%); temperatures by rules of thumb, CPU/GPU/EDRAM caution from 80 C,
+bad from 90 C, board 60 C / 70 C. "approx." values come from vendor SMART attributes, not the ATA
+Device Statistics log.
+https://github.com/belomaxorka/360Health

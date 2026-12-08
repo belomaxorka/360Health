@@ -73,3 +73,36 @@ last line names the step that hung.
 
 Ghidra with the XEXLoaderWV loader opens `xboxkrnl.exe` dumped from your own console. Never commit kernel
 binaries or databases (`.gitignore` excludes them).
+
+## 7. Testing
+
+The parsing, grading, report and screen layout are tested on a PC: plain gcc and CMake, no xsdk and no console. In
+WSL (or any Linux with `build-essential`, `cmake` and `python3`), from the checkout:
+
+```bash
+cmake -S tests -B tests/build
+cmake --build tests/build
+ctest --test-dir tests/build --output-on-failure
+```
+
+| Test | What it checks |
+|---|---|
+| `parse` | IDENTIFY, SMART data / thresholds and the Device Statistics log, from both test consoles' dumps (`tests/fixtures/`), with the values runs 7-9 recorded; synthetic edge cases: thresholds, sector counters, packed temperatures, Device Statistics flags and pages, wear and written fallbacks, temperature grades, the masked serial |
+| `whitelist` | All 256 x 256 x 256 ATA command / feature / log address combinations and all 256 SMC commands against the read-only lists, and the 8-page limit |
+| `serial` | Every fixture's IDENTIFY has the serial (words 10-19) and WWN (108-111) zeroed |
+| `layout` | `probe/ui.c`, both layouts, every tab, at 1280x720, 1920x1080, 640x480, 720x480 and 720x576: every glyph inside the frame (compact: the title-safe area), no overlapping text, under 3072 glyphs a frame |
+| `report` | The X report for each case against `tests/golden/*.txt`, the serial masked |
+| `serial_logs` | Only where `logs/` exists: no fixture or golden file holds a serial those logs reveal |
+
+The tests build with `-Wall -Wextra -Werror` and AddressSanitizer / UndefinedBehaviorSanitizer
+(`-DHEALTH_TESTS_SANITIZE=OFF` turns those off).
+
+- **A report change on purpose**: `UPDATE_GOLDEN=1 tests/build/test_report` rewrites `tests/golden/`; review the diff
+  before committing it.
+- **New fixtures** from a debug-build log (`360Health-debug.xex`): put the log in `logs/`, name it in
+  `tests/tools/extract_fixtures.py`, and run the script. It zeroes the serial and WWN, recomputes the IDENTIFY
+  checksum, and fails if any serial from `logs/` is left in `tests/`.
+- **A layout problem**: `LAYOUT_DUMP=1 tests/build/test_layout` lists every draw of each failing frame.
+
+What only a console run tests: the kernel calls (the ATA pass-through, the SMC, the display), and how the screen
+really looks.

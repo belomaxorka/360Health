@@ -46,3 +46,6 @@ logs/
 
 # Machine-specific notes for Claude
 CLAUDE.local.md
+
+# Python bytecode (tests/tools)
+__pycache__/

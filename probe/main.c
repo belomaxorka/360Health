@@ -129,7 +129,7 @@ static void run_ui(void)
 		xsdk_gpu_close();
 		return;
 	}
-	ui.compact = width < 1280 || height < 720;
+	ui.compact = ui_wants_compact(width, height);
 	HLOG_I("ui: %ux%u, %s layout", (unsigned)width, (unsigned)height, ui.compact ? "compact" : "full");
 	// One step for the whole loop: the trail is not rewritten every second.
 	hlog_step("ui: running");

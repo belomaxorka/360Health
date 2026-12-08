@@ -7,7 +7,8 @@ project(360Health C)
 # only when debug.txt is beside the .xex, without dumps (probe/hlog.h, docs/logging-design.md).
 option(HEALTH_DEBUG_LOG "Always log, hex dumps included" OFF)
 
-add_executable(360Health main.c hlog.c kx.c system.c smc.c disk.c devices.c report.c ui.c)
+# ata_parse.c and smc_parse.c hold the logic that needs no kernel; tests/ builds them, report.c and ui.c on a PC.
+add_executable(360Health main.c hlog.c kx.c system.c smc.c smc_parse.c disk.c ata_parse.c devices.c report.c ui.c)
 set_target_properties(360Health PROPERTIES C_STANDARD 17 C_EXTENSIONS ON)
 target_compile_options(360Health PRIVATE -Wall -Wextra -Werror)
 if(HEALTH_DEBUG_LOG)

@@ -8,7 +8,7 @@
 #include "hlog.h"
 
 // The serial goes into reports people post, so only its last four characters do.
-static void masked_serial(const char *serial, char *out, size_t out_bytes)
+void report_masked_serial(const char *serial, char *out, size_t out_bytes)
 {
 	const size_t length = strlen(serial);
 	const size_t shown = length < 4 ? length : 4;
@@ -89,7 +89,7 @@ static void write_disk(FILE *file, const DiskInfo *disk)
 		return;
 	}
 	char serial[sizeof disk->serial];
-	masked_serial(disk->serial, serial, sizeof serial);
+	report_masked_serial(disk->serial, serial, sizeof serial);
 	fprintf(file, "Model:             %s\n", disk->model);
 	fprintf(file, "Serial:            %s (masked)\n", serial);
 	fprintf(file, "Firmware:          %s\n", disk->firmware);
@@ -149,6 +149,24 @@ static void write_diagnostics(FILE *file)
 		hlog_level == HLOG_DUMP ? "on, debug build" : "on (debug.txt)");
 }
 
+void report_write(FILE *file, const char *stamp, const SystemInfo *system, const Thermals *thermals,
+	const DiskInfo *disk)
+{
+	const Grade overall = grade_worst(disk->grade, thermals_grade(thermals));
+	fprintf(file, "360Health %s report\n", app_version);
+	fprintf(file, "Saved:             %s (console time)\n", stamp);
+	fprintf(file, "Overall:           %s\n\n", grade_name(overall));
+	write_disk(file, disk);
+	write_thermals(file, thermals);
+	write_system(file, system);
+	write_diagnostics(file);
+	fprintf(file, "Grades: HDD by SMART thresholds and sector counters (as CrystalDiskInfo) and, for an SSD, life used\n"
+		      "(caution from 90%%, bad from 100%%); temperatures by rules of thumb, CPU/GPU/EDRAM caution from 80 C,\n"
+		      "bad from 90 C, board 60 C / 70 C. \"approx.\" values come from vendor SMART attributes, not the ATA\n"
+		      "Device Statistics log.\n"
+		      "https://github.com/belomaxorka/360Health\n");
+}
+
 bool report_export(const SystemInfo *system, const Thermals *thermals, const DiskInfo *disk, char *message,
 	size_t message_bytes)
 {
@@ -167,19 +185,7 @@ bool report_export(const SystemInfo *system, const Thermals *thermals, const Dis
 		HLOG_E("report: %s", message);
 		return false;
 	}
-	const Grade overall = grade_worst(disk->grade, thermals_grade(thermals));
-	fprintf(file, "360Health %s report\n", app_version);
-	fprintf(file, "Saved:             %s (console time)\n", stamp);
-	fprintf(file, "Overall:           %s\n\n", grade_name(overall));
-	write_disk(file, disk);
-	write_thermals(file, thermals);
-	write_system(file, system);
-	write_diagnostics(file);
-	fprintf(file, "Grades: HDD by SMART thresholds and sector counters (as CrystalDiskInfo) and, for an SSD, life used\n"
-		      "(caution from 90%%, bad from 100%%); temperatures by rules of thumb, CPU/GPU/EDRAM caution from 80 C,\n"
-		      "bad from 90 C, board 60 C / 70 C. \"approx.\" values come from vendor SMART attributes, not the ATA\n"
-		      "Device Statistics log.\n"
-		      "https://github.com/belomaxorka/360Health\n");
+	report_write(file, stamp, system, thermals, disk);
 	const bool ok = !ferror(file);
 	if (fclose(file) != 0 || !ok) {
 		snprintf(message, message_bytes, "Could not write %s: %s", name, strerror(errno));

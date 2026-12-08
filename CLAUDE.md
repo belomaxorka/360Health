@@ -19,6 +19,10 @@ cmake -S . -B build -G Ninja -DCMAKE_TOOLCHAIN_FILE=$HOME/xsdk/cmake/xsdk.cmake 
 cmake --build build          # -> probe/build/360Health.xex
 ```
 
+Host tests (plain gcc, no xsdk): `cmake -S tests -B tests/build && cmake --build tests/build && ctest --test-dir
+tests/build --output-on-failure`, run in WSL (docs/BUILDING.md, "Testing"). Logic that needs no kernel goes in
+`ata_parse.c` / `smc_parse.c` (or `report.c`, `ui.c`), where the tests reach it; `disk.c` and `smc.c` keep the I/O.
+
 Code builds with `-Wall -Wextra -Werror`. `xenia_scan` warnings at link time concern the Xenia emulator only.
 xsdk's own docs are the reference for its API: `~/xsdk/docs/GUIDE.md`, `PITFALLS.md`, `HARDWARE.md`, and
 `~/xsdk/samples/`. Its tests (e.g. `tests/probe_hdd_security.c`) show kernel calls proven on a real console.
@@ -30,9 +34,10 @@ xsdk's own docs are the reference for its API: `~/xsdk/docs/GUIDE.md`, `PITFALLS
 - The drive: `NtCreateFile("\Device\Harddisk0\Partition0")` + `NtDeviceIoControlFile(IOCTL_IDE_PASS_THROUGH
   0x4D028)` with the original Xbox layout. Data buffers from `MmAllocatePhysicalMemoryEx`. Commands with no data
   phase (SMART RETURN STATUS) must carry no buffer.
-- **Read-only, always.** ATA commands go through the whitelist in `probe/disk.c` (`IDENTIFY`, SMART `D0/D1/DA`,
-  and `D5` READ LOG for log `00h` and `04h` only); SMC commands through the read list in `probe/smc.c` (never `0x8x/0x9x`). Never write to the drive, never touch
-  the security sector except to read it.
+- **Read-only, always.** ATA commands go through the whitelist in `probe/ata_parse.c` (`IDENTIFY`, SMART `D0/D1/DA`,
+  and `D5` READ LOG for log `00h` and `04h` only); SMC commands through the read list in `probe/smc_parse.c` (never
+  `0x8x/0x9x`). `tests/test_whitelist.c` spells out both lists on its own, so widening either fails the tests. Never
+  write to the drive, never touch the security sector except to read it.
 - ATA data is little-endian words on a big-endian CPU: parse byte by byte.
 
 ## Testing on the console

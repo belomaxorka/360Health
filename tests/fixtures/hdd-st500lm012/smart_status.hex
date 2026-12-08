@@ -1,0 +1,3 @@
+# from logs/360Health-rgh-debug-2.log by tests/tools/extract_fixtures.py
+# SMART RETURN STATUS: cylinder low, cylinder high
+0000: 4F C2

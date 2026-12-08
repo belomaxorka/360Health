@@ -15,14 +15,26 @@ Diagnostic logging split from user output (docs/logging-design.md), tested on co
 - Debug build (`-DHEALTH_DEBUG_LOG=ON`), published by CI as `360Health-debug.xex`: always logs, hex dumps included.
 - The log names each step *before* its call (`step: …`), so a hang's last line is the call that hung, and gives the
   ATA status and error registers after each pass-through command, and the xsdk commit.
+- Host tests (`tests/`, ctest, plain gcc, no xsdk or console; docs/BUILDING.md, "Testing"): IDENTIFY, SMART and
+  Device Statistics parsing against both test consoles' dumps and synthetic edge cases; grades at their boundaries;
+  every ATA command x feature x log address and every SMC command against the read-only lists; both screen layouts,
+  every tab, against the frame, the title-safe area, overlaps and the glyph budget; the report against golden files;
+  fixtures checked for drive serials. CI runs them in a `tests` job that the release job needs.
 
 ### Changed
+- The parsing and grading left `disk.c` and `smc.c` for `ata_parse.c` and `smc_parse.c`, which need no kernel; the
+  I/O, the order of commands and the log lines are unchanged. The ATA and SMC read-only lists live there too.
 - **The release build writes no log by default.** xsdk opens `360Health.log` before `main`; without `debug.txt`
   360Health closes and deletes it at once. The report on X is the only file left.
 - All logging goes through `probe/hlog.h` (levels error / trace / info / dump, compile-time ceiling) in place of
   direct `xsdk_log_write` calls. Release builds compile the dumps out and no longer send SMC commands 04 and 16,
   which were only dumped.
 - The status line shows in place of the button hints when the two would overlap (long messages, 4:3 frames).
+
+### Fixed
+- Full layout, found by the layout test: on the HDD tab a long model (ATA allows 40 characters) or value ran into the
+  SMART table; the drive's fields now end two cells before it. A status message is cut at the frame's right edge
+  instead of running past it.
 
 ### Security
 - Hex dumps of IDENTIFY blank the serial (words 10-19) and the World Wide Name (words 108-111), which the log used to

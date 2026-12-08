@@ -1,0 +1,68 @@
+360Health 0.0.0-test report
+Saved:             2026-12-09 12:00:00 (console time)
+Overall:           GOOD
+
+[Hard drive]  GOOD
+Model:             ST500LM012 HN-M500MBB
+Serial:             (masked)
+Firmware:          2BA30001
+Capacity:          500.1 GB (976773168 sectors)
+SMART:             supported, enabled
+Drive self-status: PASSED
+Health:            GOOD (All attributes within limits)
+Type:              HDD, 5400 rpm
+Temperature:       43 C (lifetime min 27, max 54)
+Power-on time:     42 h
+Life used:         -
+Data written:      -
+Device Statistics: No Device Statistics log
+
+ID  Attribute                    Cur  Wst  Thr  Raw              State
+01  Raw Read Error Rate          100  100   51  0                GOOD
+02  Throughput Performance       252  252    0  0                GOOD
+03  Spin-Up Time                  94   93   25  1864             GOOD
+04  Start/Stop Count              99   99    0  1078             GOOD
+05  Reallocated Sectors          252  252   10  0                GOOD
+07  Seek Error Rate              252  252   51  0                GOOD
+08  Seek Time Performance        252  252   15  0                GOOD
+09  Power-On Hours               100  100    0  42               GOOD
+0A  Spin Retry Count             252  252   51  0                GOOD
+0B  Calibration Retry Count      252  252    0  0                GOOD
+0C  Power Cycle Count             99   99    0  1181             GOOD
+BF  G-Sense Error Rate           252  252    0  0                GOOD
+C0  Power-off Retract Count      252  252    0  0                GOOD
+C2  Temperature                   57   46    0  43 C (27-54)     GOOD
+C3  Hardware ECC Recovered       100  100    0  0                GOOD
+C4  Reallocation Events          252  252    0  0                GOOD
+C5  Pending Sectors              252  252    0  0                GOOD
+C6  Offline Uncorrectable        252  252    0  0                GOOD
+C7  UDMA CRC Errors              200  200    0  0                GOOD
+C8  Write Error Rate             100  100    0  0                GOOD
+DF  Load/Unload Retry Count      252  252    0  0                GOOD
+E1  Load/Unload Cycle Count      100  100    0  1187             GOOD
+
+[Thermals]  GOOD
+Sensor     Now     Min     Max   (C; min / max over 65 readings, one a second)
+CPU       67.9    67.8    68.8   GOOD
+GPU       64.3    64.0    65.0   GOOD
+EDRAM     61.7    61.2    62.2   GOOD
+Board     47.4    46.7    47.7   GOOD
+
+[System]
+Kernel:            2.0.17559.0
+Hardware flags:    0x50000227 (6 CPU threads, PCI bridge rev 0x90)
+SMC version:       2.5
+Power-on reason:   0x55
+Tray:              closed
+AV pack:           0x1F (HDMI)
+Orientation:       vertical
+
+[Diagnostics]
+Last run:          exited normally (or no trail)
+Diagnostic log:    off (put debug.txt beside the .xex to keep 360Health.log)
+
+Grades: HDD by SMART thresholds and sector counters (as CrystalDiskInfo) and, for an SSD, life used
+(caution from 90%, bad from 100%); temperatures by rules of thumb, CPU/GPU/EDRAM caution from 80 C,
+bad from 90 C, board 60 C / 70 C. "approx." values come from vendor SMART attributes, not the ATA
+Device Statistics log.
+https://github.com/belomaxorka/360Health

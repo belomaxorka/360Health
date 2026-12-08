@@ -23,6 +23,8 @@ enum {
 	MARGIN = 64,
 	CONTENT_Y = 146,
 	FOOTER_Y = 640,
+	// The HDD tab's SMART table.
+	TABLE_X = 620,
 
 	// The compact layout: rows of one cell from the safe area's top.
 	COMPACT_CONTENT_ROW = 3,
@@ -152,6 +154,11 @@ static void temperature_bar(int32_t x, int32_t y, int cells, float celsius, uint
 	xsdk_text_draw(x + filled * CELL_W, y, 1, DIM_ARGB, bar);
 }
 
+bool ui_wants_compact(uint32_t width, uint32_t height)
+{
+	return width < 1280 || height < 720;
+}
+
 bool ui_tab_shown(const UiState *ui, int tab)
 {
 	// The full layout has room for the SMART table on the HDD tab.
@@ -245,7 +252,7 @@ static void draw_footer(const UiState *ui, uint64_t now_ms)
 	if (!status || left + (int32_t)text_width(hints, 1) + 2 * (int32_t)CELL_W <= status_x)
 		xsdk_text_draw(left, y, 1, LABEL_ARGB, hints);
 	if (status)
-		xsdk_text_draw(status_x < left ? left : status_x, y, 1, status_argb, ui->status);
+		text(status_x < left ? left : status_x, y, 1, status_argb, "%s", ui->status);
 }
 
 // ---- HDD ----
@@ -396,7 +403,7 @@ static int32_t hdd_verdict(int32_t x, int32_t y, const DiskInfo *disk)
 	} else {
 		badge(x, y, 3, grade_argb(disk->grade), BACKGROUND_ARGB, grade_name(disk->grade));
 		y += 70;
-		xsdk_text_draw(x, y, 1, TEXT_ARGB, disk->grade_reason);
+		text(x, y, 1, TEXT_ARGB, "%s", disk->grade_reason);
 		y += 40;
 	}
 	if (!disk->identified) {
@@ -416,11 +423,16 @@ static void draw_hdd(const UiState *ui, const DiskInfo *disk)
 			hdd_fields(frame.left, y, CELL_H, 0, disk);
 		return;
 	}
+	// The verdict and the fields end two cells before the table: a 40-character model would run into it.
+	const int32_t right = frame.right;
+	if (disk->identified)
+		frame.right = TABLE_X - 2 * CELL_W;
 	const int32_t y = hdd_verdict(MARGIN, CONTENT_Y, disk);
-	if (!disk->identified)
-		return;
-	hdd_fields(MARGIN, y, 23, 8, disk);
-	smart_table(620, CONTENT_Y, 23, 24, 12, ui, disk);
+	if (disk->identified)
+		hdd_fields(MARGIN, y, 23, 8, disk);
+	frame.right = right;
+	if (disk->identified)
+		smart_table(TABLE_X, CONTENT_Y, 23, 24, 12, ui, disk);
 }
 
 static void draw_smart(const UiState *ui, const DiskInfo *disk)

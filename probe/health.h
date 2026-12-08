@@ -5,6 +5,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <stdio.h>
 
 // PROBE_VERSION, defined in main.c, where CI reads it.
 extern const char app_version[];
@@ -37,6 +38,10 @@ typedef struct {
 } SystemInfo;
 
 void system_read(SystemInfo *info);
+// The only SMC commands ever sent: queries (smc_parse.c).
+enum { SMC_READ_COMMANDS = 8 };
+extern const uint8_t smc_read_commands[SMC_READ_COMMANDS];
+bool smc_allowed(uint8_t command);
 // The SMC's part of it (smc.c).
 void smc_read_system(SystemInfo *info);
 // Reads again what can change while 360Health runs, the tray and the orientation; true if either did.
@@ -70,6 +75,8 @@ typedef struct {
 const char *sensor_name(int sensor);
 // Reads the four temperatures and adds them to the history; false if the SMC gave nothing usable.
 bool thermals_sample(Thermals *thermals);
+// Adds an SMC 0x07 reply to the readings (smc_parse.c); false, and a failure counted, if it is no reading.
+bool thermals_add(Thermals *thermals, const uint8_t reply[16]);
 Grade sensor_grade(int sensor, float celsius);
 Grade thermals_grade(const Thermals *thermals);
 
@@ -202,6 +209,8 @@ typedef struct {
 	uint64_t started_ms;
 } UiState;
 
+// The compact layout for any output smaller than 1280x720.
+bool ui_wants_compact(uint32_t width, uint32_t height);
 // Whether the layout has this tab, the tab the SMART table scrolls on, and the rows it shows at once.
 bool ui_tab_shown(const UiState *ui, int tab);
 int ui_scroll_tab(const UiState *ui);
@@ -216,5 +225,10 @@ void ui_draw(uint32_t width, uint32_t height, const UiState *ui, const SystemInf
 // Writes a text report beside the .xex; message gets what to show on screen, saved or not.
 bool report_export(const SystemInfo *system, const Thermals *thermals, const DiskInfo *disk, char *message,
 	size_t message_bytes);
+// The report's text into file, stamped with stamp (the console time, or "unknown").
+void report_write(FILE *file, const char *stamp, const SystemInfo *system, const Thermals *thermals,
+	const DiskInfo *disk);
+// The serial as reports show it: all but its last four characters as '*'.
+void report_masked_serial(const char *serial, char *out, size_t out_bytes);
 
 #endif

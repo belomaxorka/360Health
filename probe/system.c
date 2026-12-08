@@ -4,21 +4,6 @@
 #include "kx.h"
 #include "hlog.h"
 
-const char *grade_name(Grade grade)
-{
-	switch (grade) {
-	case GRADE_GOOD: return "GOOD";
-	case GRADE_CAUTION: return "CAUTION";
-	case GRADE_BAD: return "BAD";
-	default: return "UNKNOWN";
-	}
-}
-
-Grade grade_worst(Grade a, Grade b)
-{
-	return a > b ? a : b;
-}
-
 void system_read(SystemInfo *info)
 {
 	memset(info, 0, sizeof *info);
