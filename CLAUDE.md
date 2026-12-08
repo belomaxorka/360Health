@@ -1,0 +1,63 @@
+# 360Health — notes for Claude
+
+Homebrew `.xex` for the Xbox 360 (RGH / JTAG / DevGL) that shows hard drive S.M.A.R.T. and console health,
+in the spirit of PS3 Health. Public repo, MIT. UI and code comments in English; the owner talks in Russian.
+
+Read first: [README.md](README.md) (status, compatibility, roadmap), [docs/research.md](docs/research.md)
+(every confirmed fact about the kernel, SMC and ATA, with console test runs), [CHANGELOG.md](CHANGELOG.md).
+
+## Build (WSL Debian, xsdk)
+
+No Microsoft XDK. The toolchain is [xsdk](https://github.com/xenosworks/xsdk): `~/xsdk` (SDK, built with `make`)
+and `~/xsdk-gcc` (GCC 15 for `powerpc-xsdk-elf`), both in the WSL Debian user's home. From Windows, call WSL
+with a script file; Git Bash mangles absolute paths, so set `MSYS_NO_PATHCONV=1`:
+
+```
+cd probe
+cmake -S . -B build -G Ninja -DCMAKE_TOOLCHAIN_FILE=$HOME/xsdk/cmake/xsdk.cmake \
+  -DXSDK_TOOLCHAIN=$HOME/xsdk-gcc -DCMAKE_BUILD_TYPE=RelWithDebInfo
+cmake --build build          # -> probe/build/probe.xex
+```
+
+Code builds with `-Wall -Wextra -Werror`. `xenia_scan` warnings at link time concern the Xenia emulator only.
+xsdk's own docs are the reference for its API: `~/xsdk/docs/GUIDE.md`, `PITFALLS.md`, `HARDWARE.md`, and
+`~/xsdk/samples/`. Its tests (e.g. `tests/probe_hdd_security.c`) show kernel calls proven on a real console.
+
+## Kernel access
+
+- Exports xsdk does not import are resolved at run time by ordinal (`probe/kx.c`, `XexGetProcedureAddress`).
+  Ordinals come from Xenia's `xboxkrnl_table.inc`; check there before adding one.
+- The drive: `NtCreateFile("\Device\Harddisk0\Partition0")` + `NtDeviceIoControlFile(IOCTL_IDE_PASS_THROUGH
+  0x4D028)` with the original Xbox layout. Data buffers from `MmAllocatePhysicalMemoryEx`. Commands with no data
+  phase (SMART RETURN STATUS) must carry no buffer.
+- **Read-only, always.** ATA commands go through the whitelist in `probe/disk.c` (`IDENTIFY`, SMART `D0/D1/DA`);
+  SMC commands through the read list in `probe/smc.c` (never `0x8x/0x9x`). Never write to the drive, never touch
+  the security sector except to read it.
+- ATA data is little-endian words on a big-endian CPU: parse byte by byte.
+
+## Testing on the console
+
+Console details (address, test consoles) are in `CLAUDE.local.md`, which is git-ignored. Test console A is an
+RGH on kernel 2.0.17559 with FTP from Aurora. Credentials live in `%USERPROFILE%\_netrc`, which the owner keeps; use `curl.exe --netrc`, and
+never ask for, read, print or type the password.
+
+```
+curl.exe -s --netrc --ftp-create-dirs -T probe\build\probe.xex "ftp://<console-ip>/Hdd1/Apps/360Health/probe.xex"
+curl.exe -s --netrc "ftp://<console-ip>/Hdd1/Apps/360Health/probe.log" -o logs\probe-rgh-N.log
+```
+
+The owner launches the `.xex` from Aurora (Hdd1 > Apps > 360Health) and exits with **B**; FTP is down while a
+title runs. The log is written line by line: a log without `exit: status` ended in a hang or crash. `logs/` is
+git-ignored because logs hold the drive serial; never commit a serial. Console B (DevGL, Zero Fuses) is next to
+test. Record every run in `docs/research.md`.
+
+## Versions and releases
+
+- The version lives in `#define PROBE_VERSION` (`probe/main.c`) and `VERSION` in `probe/CMakeLists.txt`; keep them
+  equal. Every change gets a line under `## [Unreleased]` in CHANGELOG.md (Keep a Changelog).
+- To release: move Unreleased into `## [X.Y.Z] - date`, bump the version, commit, push, then
+  `git tag -a vX.Y.Z -m "360Health X.Y.Z" && git push origin vX.Y.Z`. CI (`.github/workflows/build.yml`) checks the
+  tag matches the code, builds, and publishes a pre-release with the `.xex`, a zip and the CHANGELOG section.
+- CI pins xsdk to a commit (`XSDK_REF`); the toolchain is cached, so a build takes about a minute. Bumping
+  `XSDK_REF` rebuilds the toolchain (~25 min).
+- Commit or push only when the owner asks.

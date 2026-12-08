@@ -42,3 +42,6 @@ build/
 
 # Probe logs from consoles (hold drive serial numbers)
 logs/
+
+# Machine-specific notes for Claude
+CLAUDE.local.md
