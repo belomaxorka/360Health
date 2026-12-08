@@ -39,9 +39,9 @@ xboxkrnl*.exe
 
 # CMake build trees
 build/
-build-debug/
+build-*/
 
-# Probe logs from consoles (hold drive serial numbers)
+# Logs from consoles (hold drive serial numbers)
 logs/
 
 # Machine-specific notes for Claude
@@ -49,3 +49,6 @@ CLAUDE.local.md
 
 # Python bytecode (tests/tools)
 __pycache__/
+
+# Local research notes and design docs (kept out of the public repo)
+notes/

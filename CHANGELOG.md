@@ -5,7 +5,7 @@ and versions follow [Semantic Versioning](https://semver.org/) (0.x: research, a
 
 ## [Unreleased]
 
-Diagnostic logging split from user output (docs/logging-design.md), tested on consoles A and B.
+Diagnostic logging split from user output, tested on consoles A and B; the repository tidied for a public release.
 
 ### Added
 - Hang trail: before each kernel, ATA and SMC step 360Health writes the step's name to `360Health.step` beside the
@@ -15,21 +15,34 @@ Diagnostic logging split from user output (docs/logging-design.md), tested on co
 - Debug build (`-DHEALTH_DEBUG_LOG=ON`), published by CI as `360Health-debug.xex`: always logs, hex dumps included.
 - The log names each step *before* its call (`step: …`), so a hang's last line is the call that hung, and gives the
   ATA status and error registers after each pass-through command, and the xsdk commit.
-- Host tests (`tests/`, ctest, plain gcc, no xsdk or console; docs/BUILDING.md, "Testing"): IDENTIFY, SMART and
+- Host tests (`tests/`, ctest, plain gcc, no xsdk or console; README, "Building"): IDENTIFY, SMART and
   Device Statistics parsing against both test consoles' dumps and synthetic edge cases; grades at their boundaries;
   every ATA command x feature x log address and every SMC command against the read-only lists; both screen layouts,
   every tab, against the frame, the title-safe area, overlaps and the glyph budget; the report against golden files;
   fixtures checked for drive serials. CI runs them in a `tests` job that the release job needs.
+- Screenshot build (`-DHEALTH_SCREENSHOT=ON`, never released): **Y** saves the frame as a BMP beside the .xex, read
+  back from the front buffer, and the HDD tab shows the serial masked as reports do.
+- Screenshots of every tab (1280x720) and of the compact layout (640x480) in both READMEs, taken on the consoles with
+  that build.
 
 ### Changed
 - The parsing and grading left `disk.c` and `smc.c` for `ata_parse.c` and `smc_parse.c`, which need no kernel; the
   I/O, the order of commands and the log lines are unchanged. The ATA and SMC read-only lists live there too.
 - **The release build writes no log by default.** xsdk opens `360Health.log` before `main`; without `debug.txt`
   360Health closes and deletes it at once. The report on X is the only file left.
-- All logging goes through `probe/hlog.h` (levels error / trace / info / dump, compile-time ceiling) in place of
+- All logging goes through `src/hlog.h` (levels error / trace / info / dump, compile-time ceiling) in place of
   direct `xsdk_log_write` calls. Release builds compile the dumps out and no longer send SMC commands 04 and 16,
   which were only dumped.
 - The status line shows in place of the button hints when the two would overlap (long messages, 4:3 frames).
+- The source folder `probe/`, named in the research phase, is now `src/`, and `PROBE_VERSION` is `APP_VERSION`; CI's
+  build paths and tag check follow.
+- README and README.ru rewritten as a product page: features by area, controls, install, requirements, a short
+  compatibility statement, safety and a short Building section. The roadmap and the "research" status are gone.
+- The issue template is now a general bug / compatibility report (`bug-report.md`).
+
+### Removed
+- The `docs/` folder: the build guide is folded into the README; the research notes and the logging design are kept
+  out of the repository from now on (they remain in the git history).
 
 ### Fixed
 - Full layout, found by the layout test: on the HDD tab a long model (ATA allows 40 characters) or value ran into the

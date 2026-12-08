@@ -1,4 +1,4 @@
-// hlog: 360Health's diagnostic log and hang trail (docs/logging-design.md).
+// hlog: 360Health's diagnostic log and hang trail.
 //
 // The log is xsdk's 360Health.log, written line by line. A release build keeps it only when debug.txt sits beside
 // the .xex, and then without data dumps; a debug build (CMake -DHEALTH_DEBUG_LOG=ON) always keeps it, dumps included.
@@ -6,8 +6,8 @@
 //
 // The hang trail, 360Health.step beside the .xex, names the step being run and is deleted when the app exits
 // normally: if the next launch finds it, the last run hung or crashed there. It holds step names only, never data.
-#ifndef PROBE_HLOG_H
-#define PROBE_HLOG_H
+#ifndef HEALTH_HLOG_H
+#define HEALTH_HLOG_H
 
 #include <stdbool.h>
 #include <stddef.h>

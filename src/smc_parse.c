@@ -73,7 +73,7 @@ bool thermals_add(Thermals *thermals, const uint8_t reply[16])
 	return true;
 }
 
-// Rules of thumb, not SMC limits (docs/research.md, "Health grades"): the chips run 45-75 C under load on a working
+// Rules of thumb, not SMC limits (the console runs): the chips run 45-75 C under load on a working
 // console, so 80 is worth a look and 90 is near where it shuts down; the board sensor runs about 20 C cooler.
 Grade sensor_grade(int sensor, float celsius)
 {

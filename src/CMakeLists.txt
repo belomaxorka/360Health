@@ -1,10 +1,9 @@
-# 360Health: hard drive SMART and console health for the Xbox 360. Built with xsdk (docs/BUILDING.md).
-# The folder keeps its research-era name, probe/; the title is 360Health.xex.
+# 360Health: hard drive SMART and console health for the Xbox 360. Built with xsdk (README.md, "Building").
 cmake_minimum_required(VERSION 3.25)
 project(360Health C)
 
 # A debug build always keeps 360Health.log, with hex dumps (serial and WWN still blanked); a release build keeps it
-# only when debug.txt is beside the .xex, without dumps (probe/hlog.h, docs/logging-design.md).
+# only when debug.txt is beside the .xex, without dumps (hlog.h).
 option(HEALTH_DEBUG_LOG "Always log, hex dumps included" OFF)
 
 # ata_parse.c and smc_parse.c hold the logic that needs no kernel; tests/ builds them, report.c and ui.c on a PC.
@@ -13,6 +12,13 @@ set_target_properties(360Health PROPERTIES C_STANDARD 17 C_EXTENSIONS ON)
 target_compile_options(360Health PRIVATE -Wall -Wextra -Werror)
 if(HEALTH_DEBUG_LOG)
 	target_compile_definitions(360Health PRIVATE HEALTH_DEBUG_LOG)
+endif()
+# For the README's pictures, never released: Y saves the screen as a BMP beside the .xex, and the HDD tab shows the
+# serial masked, as reports do (capture.c).
+option(HEALTH_SCREENSHOT "Y saves a screenshot; the serial is shown masked" OFF)
+if(HEALTH_SCREENSHOT)
+	target_sources(360Health PRIVATE capture.c)
+	target_compile_definitions(360Health PRIVATE HEALTH_SCREENSHOT)
 endif()
 
 # The xsdk commit, for the log's first line.

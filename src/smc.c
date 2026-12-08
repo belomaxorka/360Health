@@ -9,7 +9,7 @@
 #include "kx.h"
 #include "hlog.h"
 
-// How long the SMC's answers take, to know what polling it costs (docs/research.md, run 3).
+// How long the SMC's answers take, to know what polling it costs (console run 3).
 static uint32_t smc_calls;
 static uint64_t smc_total_us;
 static uint32_t smc_longest_us;

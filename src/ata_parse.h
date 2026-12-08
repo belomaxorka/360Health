@@ -1,7 +1,7 @@
 // ata_parse.h: the hard drive code that needs no kernel: the read-only command list, and parsing and grading what
 // the drive returns. disk.c does the I/O and calls these; tests/ builds this file on a PC.
-#ifndef PROBE_ATA_PARSE_H
-#define PROBE_ATA_PARSE_H
+#ifndef HEALTH_ATA_PARSE_H
+#define HEALTH_ATA_PARSE_H
 
 #include <stdbool.h>
 #include <stdint.h>

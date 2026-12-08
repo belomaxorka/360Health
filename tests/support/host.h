@@ -1,4 +1,4 @@
-// host.h: what the probe's code needs from the console, faked on a PC, and the fixtures.
+// host.h: what the app's code needs from the console, faked on a PC, and the fixtures.
 #ifndef TESTS_HOST_H
 #define TESTS_HOST_H
 

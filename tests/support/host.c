@@ -1,4 +1,4 @@
-// The console's side of the probe's pure code, faked on a PC: the log, the text renderer, hlog's state, and the
+// The console's side of the app's pure code, faked on a PC: the log, the text renderer, hlog's state, and the
 // fixtures. See host.h.
 #include "host.h"
 

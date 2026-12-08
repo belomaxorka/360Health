@@ -7,7 +7,7 @@
 #include <stdint.h>
 #include <stdio.h>
 
-// PROBE_VERSION, defined in main.c, where CI reads it.
+// APP_VERSION, defined in main.c, where CI reads it.
 extern const char app_version[];
 
 typedef enum {
@@ -223,6 +223,9 @@ void ui_draw(uint32_t width, uint32_t height, const UiState *ui, const SystemInf
 // ---- Report export ----
 
 // Writes a text report beside the .xex; message gets what to show on screen, saved or not.
+// The screenshot build's Y: saves the frame resolved at address as a BMP beside the .xex (capture.c).
+bool capture_frame(uint32_t address, uint32_t width, uint32_t height, char *message, size_t message_bytes);
+
 bool report_export(const SystemInfo *system, const Thermals *thermals, const DiskInfo *disk, char *message,
 	size_t message_bytes);
 // The report's text into file, stamped with stamp (the console time, or "unknown").

@@ -284,17 +284,24 @@ static void hdd_fields(int32_t x, int32_t y, int32_t row, int32_t gap, const Dis
 {
 	const bool compact = frame.compact;
 	char value[96];
+#ifdef HEALTH_SCREENSHOT
+	// Screenshots get published: the serial as reports show it.
+	char serial[sizeof disk->serial];
+	report_masked_serial(disk->serial, serial, sizeof serial);
+#else
+	const char *serial = disk->serial;
+#endif
 	field(x, y, TEXT_ARGB, "Model", disk->model);
 	y += row;
 	disk_type_text(disk, value, sizeof value);
 	field(x, y, disk->type == DRIVE_TYPE_UNKNOWN ? LABEL_ARGB : TEXT_ARGB, "Type", value);
 	y += row;
 	if (compact) {
-		snprintf(value, sizeof value, "%s / %s", disk->serial, disk->firmware);
+		snprintf(value, sizeof value, "%s / %s", serial, disk->firmware);
 		field(x, y, TEXT_ARGB, "Serial / firmware", value);
 		y += row;
 	} else {
-		field(x, y, TEXT_ARGB, "Serial", disk->serial);
+		field(x, y, TEXT_ARGB, "Serial", serial);
 		y += row;
 		field(x, y, TEXT_ARGB, "Firmware", disk->firmware);
 		y += row;

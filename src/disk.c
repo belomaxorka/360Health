@@ -89,7 +89,7 @@ static NTSTATUS ata_send(const DISK *disk, uint8_t command, uint8_t feature, uin
 	const NTSTATUS status =
 		disk_ioctl(disk, IOCTL_IDE_PASS_THROUGH, &request, sizeof request, &request, sizeof request, &returned);
 	// The registers as the call returns them: the command register then holds the drive's status and features its
-	// error (docs/research.md run 9: 58h after a data command, 50h after RETURN STATUS, error 00h).
+	// error (console run 9: 58h after a data command, 50h after RETURN STATUS, error 00h).
 	HLOG_T("disk: [%s] IDE_PASS_THROUGH %02X/%02X: status 0x%08X, returned %u, ATA status %02X, error %02X",
 		disk->name, command, feature, (unsigned)status, (unsigned)returned, request.registers.command,
 		request.registers.features);

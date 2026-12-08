@@ -1,5 +1,5 @@
 // The read-only promise: every ATA command x feature x log address (256^3) and every SMC command against the set
-// 360Health may send, written out here on its own so that widening probe/ata_parse.c or probe/smc_parse.c fails.
+// 360Health may send, written out here on its own so that widening src/ata_parse.c or src/smc_parse.c fails.
 #include <stdbool.h>
 #include <stdint.h>
 
@@ -7,7 +7,7 @@
 #include "check.h"
 #include "health.h"
 
-// What may go to the drive, from docs/research.md and CLAUDE.md: IDENTIFY DEVICE (ECh); SMART (B0h) READ DATA (D0h),
+// What may go to the drive, from the console runs and CLAUDE.md: IDENTIFY DEVICE (ECh); SMART (B0h) READ DATA (D0h),
 // READ THRESHOLDS (D1h) and RETURN STATUS (DAh); SMART READ LOG (D5h) for the log directory (00h) and Device
 // Statistics (04h) only, 1 to 8 pages. The log address matters only for READ LOG.
 static bool expected(unsigned command, unsigned feature, unsigned log_address)

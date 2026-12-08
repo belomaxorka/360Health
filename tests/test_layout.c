@@ -1,4 +1,4 @@
-// Layout: probe/ui.c draws every tab of both layouts, for every scene, through a recording xsdk_text_draw. Every
+// Layout: src/ui.c draws every tab of both layouts, for every scene, through a recording xsdk_text_draw. Every
 // glyph must be inside the frame (the compact layout: inside the 10% title-safe area), no two draws may cover the same
 // cells (a badge's label over its blocks aside), and a frame stays under the glyphs xsdk draws without waiting.
 #include <stdint.h>

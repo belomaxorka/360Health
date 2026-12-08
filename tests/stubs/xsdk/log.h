@@ -1,4 +1,4 @@
-// Host stand-in for xsdk's log.h: probe/hlog.h needs only xsdk_log_write. tests/support/host.c records each line.
+// Host stand-in for xsdk's log.h: src/hlog.h needs only xsdk_log_write. tests/support/host.c records each line.
 #ifndef XSDK_LOG_H
 #define XSDK_LOG_H
 

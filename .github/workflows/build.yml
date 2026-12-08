@@ -53,36 +53,36 @@ jobs:
 
       - name: Build 360Health
         run: |
-          cmake -S probe -B probe/build -G Ninja \
+          cmake -S src -B src/build -G Ninja \
             -DCMAKE_TOOLCHAIN_FILE="$GITHUB_WORKSPACE/xsdk/cmake/xsdk.cmake" \
             -DXSDK_TOOLCHAIN="$GITHUB_WORKSPACE/xsdk-gcc" -DCMAKE_BUILD_TYPE=RelWithDebInfo
-          cmake --build probe/build
-          ls -l probe/build/360Health.xex
+          cmake --build src/build
+          ls -l src/build/360Health.xex
 
       # The same title, always logging with hex dumps: for bug reports that need more than debug.txt gives.
       - name: Build 360Health (debug log)
         run: |
-          cmake -S probe -B probe/build-debug -G Ninja \
+          cmake -S src -B src/build-debug -G Ninja \
             -DCMAKE_TOOLCHAIN_FILE="$GITHUB_WORKSPACE/xsdk/cmake/xsdk.cmake" \
             -DXSDK_TOOLCHAIN="$GITHUB_WORKSPACE/xsdk-gcc" -DCMAKE_BUILD_TYPE=RelWithDebInfo -DHEALTH_DEBUG_LOG=ON
-          cmake --build probe/build-debug
-          mkdir -p probe/dist
-          cp probe/build/360Health.xex probe/dist/360Health.xex
-          cp probe/build-debug/360Health.xex probe/dist/360Health-debug.xex
+          cmake --build src/build-debug
+          mkdir -p src/dist
+          cp src/build/360Health.xex src/dist/360Health.xex
+          cp src/build-debug/360Health.xex src/dist/360Health-debug.xex
 
       - name: Check the version matches the tag
         if: startsWith(github.ref, 'refs/tags/v')
         run: |
-          version=$(sed -n 's/^#define PROBE_VERSION "\(.*\)"/\1/p' probe/main.c)
-          test "v$version" = "$GITHUB_REF_NAME" || { echo "tag $GITHUB_REF_NAME, probe/main.c says $version"; exit 1; }
+          version=$(sed -n 's/^#define APP_VERSION "\(.*\)"/\1/p' src/main.c)
+          test "v$version" = "$GITHUB_REF_NAME" || { echo "tag $GITHUB_REF_NAME, src/main.c says $version"; exit 1; }
 
       - uses: actions/upload-artifact@v7
         with:
           name: 360Health-xex
-          path: probe/dist/*.xex
+          path: src/dist/*.xex
           if-no-files-found: error
 
-  # The parsing, grading, report and layout on the runner's own gcc: no xsdk, no console (docs/BUILDING.md, "Testing").
+  # The parsing, grading, report and layout on the runner's own gcc: no xsdk, no console (README.md, "Building").
   tests:
     runs-on: ubuntu-24.04
     steps:

@@ -1,7 +1,7 @@
 // 360Health: reads the hard drive's SMART data and the console's state once, then shows them in three tabs, refreshing
 // the temperatures, the tray and the orientation every second, until B or Back is pressed. X saves a text report beside the .xex.
 // Release builds keep no log unless debug.txt is beside the .xex; the hang trail names the step a hung run stopped at
-// (hlog.h, docs/logging-design.md).
+// (hlog.h).
 
 #include <stdbool.h>
 #include <stdint.h>
@@ -17,13 +17,13 @@
 #include "xsdk/present.h"
 #include "xsdk/text.h"
 
-#define PROBE_VERSION "0.5.0"
+#define APP_VERSION "0.5.0"
 
 #ifndef XSDK_COMMIT
 #define XSDK_COMMIT "unknown"
 #endif
 
-const char app_version[] = PROBE_VERSION;
+const char app_version[] = APP_VERSION;
 
 enum {
 	BUFFERS = 2,
@@ -43,6 +43,9 @@ static SystemInfo system_info;
 static Thermals thermals;
 static DiskInfo disk;
 static UiState ui;
+#ifdef HEALTH_SCREENSHOT
+static bool capture_pending;
+#endif
 
 static uint64_t now_ms(void)
 {
@@ -104,6 +107,13 @@ static bool handle_input(uint64_t now)
 		ui.status_ok = report_export(&system_info, &thermals, &disk, ui.status, sizeof ui.status);
 		ui.status_until_ms = now + STATUS_MS;
 	}
+#ifdef HEALTH_SCREENSHOT
+	if (pressed & INPUT_GAMEPAD_Y) {
+		// The frame captured shows no status line, not even the last capture's.
+		ui.status_until_ms = 0;
+		capture_pending = true;
+	}
+#endif
 	return true;
 }
 
@@ -155,6 +165,14 @@ static void run_ui(void)
 		xsdk_gpu_set_target(width, height);
 		ui_draw(width, height, &ui, &system_info, &thermals, &disk, now);
 		xsdk_gpu_resolve(address, width, height, CLEAR_ARGB);
+#ifdef HEALTH_SCREENSHOT
+		if (capture_pending) {
+			capture_pending = false;
+			ui.status_caution = false;
+			ui.status_ok = capture_frame(address, width, height, ui.status, sizeof ui.status);
+			ui.status_until_ms = now_ms() + STATUS_MS;
+		}
+#endif
 		xsdk_present_end();
 	}
 	HLOG_I("ui: %lu temperature samples, %lu failed", (unsigned long)thermals.samples,
@@ -169,7 +187,7 @@ static void run_ui(void)
 int main(void)
 {
 	hlog_open();
-	HLOG_I("360Health " PROBE_VERSION ", xsdk %s", XSDK_COMMIT);
+	HLOG_I("360Health " APP_VERSION ", xsdk %s", XSDK_COMMIT);
 	ui.started_ms = now_ms();
 	// The step itself is long and technical: it goes into the report, the notice only points there.
 	if (hlog_last_run_step()[0]) {

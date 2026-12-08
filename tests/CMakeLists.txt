@@ -1,5 +1,5 @@
-# 360Health's host tests: the probe's pure code (parsing, grading, the report, the layout) built with the PC's gcc,
-# no xsdk, no console. docs/BUILDING.md, "Testing".
+# 360Health's host tests: the app's pure code (parsing, grading, the report, the layout) built with the PC's gcc,
+# no xsdk, no console. README.md, "Building".
 #
 #   cmake -S tests -B tests/build && cmake --build tests/build && ctest --test-dir tests/build --output-on-failure
 cmake_minimum_required(VERSION 3.20)
@@ -8,13 +8,13 @@ enable_testing()
 
 option(HEALTH_TESTS_SANITIZE "Build the tests with AddressSanitizer and UndefinedBehaviorSanitizer" ON)
 
-set(PROBE ${CMAKE_CURRENT_SOURCE_DIR}/../probe)
+set(APP_SRC ${CMAKE_CURRENT_SOURCE_DIR}/../src)
 
-# The probe's files that need no kernel, with stand-ins for xsdk's log and text (stubs/) and the console (support/).
+# The files that need no kernel, with stand-ins for xsdk's log and text (stubs/) and the console (support/).
 add_library(health_host STATIC
-	${PROBE}/ata_parse.c ${PROBE}/smc_parse.c ${PROBE}/report.c ${PROBE}/ui.c
+	${APP_SRC}/ata_parse.c ${APP_SRC}/smc_parse.c ${APP_SRC}/report.c ${APP_SRC}/ui.c
 	support/host.c support/scenes.c)
-target_include_directories(health_host PUBLIC ${PROBE} stubs support)
+target_include_directories(health_host PUBLIC ${APP_SRC} stubs support)
 target_compile_definitions(health_host PUBLIC
 	FIXTURES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/fixtures" GOLDEN_DIR="${CMAKE_CURRENT_SOURCE_DIR}/golden")
 target_compile_options(health_host PUBLIC -Wall -Wextra -Werror)

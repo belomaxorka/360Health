@@ -1,4 +1,4 @@
-// Parsing and grading: the two real drives' dumps (run 9, docs/research.md), then synthetic edge cases.
+// Parsing and grading: the two real drives' dumps (console run 9), then synthetic edge cases.
 #include <math.h>
 #include <stdio.h>
 #include <string.h>

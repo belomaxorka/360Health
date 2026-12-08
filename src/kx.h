@@ -1,7 +1,7 @@
 // kx.h: kernel exports xsdk does not import, resolved at run time by ordinal.
 // Ordinals checked against xenia:src/xenia/kernel/xboxkrnl/xboxkrnl_table.inc.
-#ifndef PROBE_KX_H
-#define PROBE_KX_H
+#ifndef HEALTH_KX_H
+#define HEALTH_KX_H
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -25,7 +25,7 @@ enum {
 typedef void (*HalSendSMCMessage_t)(const void *request16, void *reply16);
 typedef NTSTATUS (*NtDeviceIoControlFile_t)(HANDLE file, HANDLE event, void *apc_routine, void *apc_context,
 	IO_STATUS_BLOCK *io_status, uint32_t code, void *input, uint32_t input_bytes, void *output, uint32_t output_bytes);
-// Original Xbox prototypes; not in Xenia, so unconfirmed on the 360: the probe calls them last.
+// Original Xbox prototypes; not in Xenia, so unconfirmed on the 360: the app calls them last.
 typedef NTSTATUS (*NtOpenDirectoryObject_t)(HANDLE *directory, const OBJECT_ATTRIBUTES *attributes);
 typedef NTSTATUS (*NtQueryDirectoryObject_t)(HANDLE directory, void *buffer, uint32_t length_bytes, uint32_t restart,
 	uint32_t *context, uint32_t *returned_bytes);
