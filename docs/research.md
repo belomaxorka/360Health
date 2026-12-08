@@ -115,4 +115,15 @@ Step 2 starts only after step 1 gives a clean log (no hang, IDENTIFY matches the
 - `\Device` holds 39 objects (`Harddisk0`, `CdRom0`, `Mass0..2`, `Mu0/1`, `Flash`, …); `\Device\Harddisk0` holds 12
   (`Partition0/1`, `SystemPartition`, `SystemExtPartition`, `SystemAuxPartition`, `Cache0/1`, …).
   `NtOpenDirectoryObject` / `NtQueryDirectoryObject` follow the original Xbox prototypes.
-- Bug: the exit button was read from controller 1 only; the pad in use was another slot. 0.3.0 polls all four.
+- Bug: the exit button (Back) did nothing. 0.3.0 polls all four controllers and also takes B.
+
+### Run 2 — 2026-12-08, console A (RGH, probe 0.3.0)
+
+- `SMART RETURN STATUS` with no data buffer ✅: status 0, registers come back as `cyl_low 4F, cyl_high C2`
+  (the drive's own "threshold not exceeded"). So the pass-through returns the task-file registers.
+- Threshold verdict: GOOD, agreeing with the drive's own status.
+- Temperature attribute C2: 37 °C (min 27, max 54). Power-On Hours 40 → 41 between runs.
+- Controllers: only slot 0 connected (`XamInputGetState` 0 for pad 0, `0x48F` for 1–3); the exit came from
+  controller 1, so the slot was not the 0.2.0 bug; Back being held back by XAM is the likely cause (unconfirmed). B is the
+  reliable exit.
+- Clean exit: the log ends with `exit: status 0`.

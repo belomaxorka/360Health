@@ -91,10 +91,11 @@ jobs:
           cp dist/probe.xex README.md LICENSE CHANGELOG.md "pkg/360Health/"
           (cd pkg && zip -r "../360Health-$version.zip" 360Health)
           # The release notes are this version's CHANGELOG section.
+          # index() rather than a regex: awks disagree on "\[" in dynamic regexes.
           awk -v v="$version" '
-            $0 ~ "^## \\[" v "\\]" { on = 1; next }
-            on && /^## \[/ { exit }
-            on { print }
+            index($0, "## [" v "]") == 1 { on = 1; next }
+            on && index($0, "## [") == 1 { exit }
+            on && !/^\[[^]]*\]: / { print }
           ' CHANGELOG.md > notes.md
           test -s notes.md || echo "See CHANGELOG.md." > notes.md
           cat notes.md
