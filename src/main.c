@@ -203,6 +203,8 @@ int main(void)
 	thermals_sample(&thermals);
 	HLOG_T("main: == disk ==");
 	disk_read(&disk);
+	HLOG_T("main: == dvd ==");
+	dvd_read(&system_info.dvd);
 	// The object listing uses unconfirmed prototypes and only writes to the log: only on request, with a log.
 	struct stat ignored;
 	if (hlog_level != HLOG_OFF && stat("devices.txt", &ignored) == 0) {

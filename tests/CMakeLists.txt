@@ -12,7 +12,7 @@ set(APP_SRC ${CMAKE_CURRENT_SOURCE_DIR}/../src)
 
 # The files that need no kernel, with stand-ins for xsdk's log and text (stubs/) and the console (support/).
 add_library(health_host STATIC
-	${APP_SRC}/ata_parse.c ${APP_SRC}/smc_parse.c ${APP_SRC}/report.c ${APP_SRC}/ui.c
+	${APP_SRC}/ata_parse.c ${APP_SRC}/dvd_parse.c ${APP_SRC}/smc_parse.c ${APP_SRC}/report.c ${APP_SRC}/ui.c
 	support/host.c support/scenes.c)
 target_include_directories(health_host PUBLIC ${APP_SRC} stubs support)
 target_compile_definitions(health_host PUBLIC

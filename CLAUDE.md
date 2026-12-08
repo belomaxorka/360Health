@@ -38,8 +38,9 @@ xsdk's own docs are the reference for its API: `~/xsdk/docs/GUIDE.md`, `PITFALLS
   phase (SMART RETURN STATUS) must carry no buffer.
 - **Read-only, always.** ATA commands go through the whitelist in `src/ata_parse.c` (`IDENTIFY`, SMART `D0/D1/DA`,
   and `D5` READ LOG for log `00h` and `04h` only); SMC commands through the read list in `src/smc_parse.c` (never
-  `0x8x/0x9x`). `tests/test_whitelist.c` spells out both lists on its own, so widening either fails the tests. Never
-  write to the drive, never touch the security sector except to read it.
+  `0x8x/0x9x`); the DVD drive gets ATA `IDENTIFY PACKET DEVICE` (`A1`) only, through `src/dvd_parse.c` (never
+  `A0` PACKET, vendor, unlock or key commands). `tests/test_whitelist.c` spells out all three lists on its own, so
+  widening any fails the tests. Never write to the drive, never touch the security sector except to read it.
 - ATA data is little-endian words on a big-endian CPU: parse byte by byte.
 
 ## Testing on the console

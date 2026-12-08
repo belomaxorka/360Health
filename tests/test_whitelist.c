@@ -1,11 +1,13 @@
-// The read-only promise: every ATA command x feature x log address (256^3) and every SMC command against the set
-// 360Health may send, written out here on its own so that widening src/ata_parse.c or src/smc_parse.c fails.
+// The read-only promise: every ATA command x feature x log address (256^3), every SMC command and every ATA command for
+// the DVD drive against the set 360Health may send, written out here on its own so that widening src/ata_parse.c,
+// src/dvd_parse.c or src/smc_parse.c fails.
 #include <stdbool.h>
 #include <stdint.h>
 
 #include "ata_parse.h"
 #include "check.h"
 #include "health.h"
+#include "dvd_parse.h"
 
 // What may go to the drive, from the console runs and CLAUDE.md: IDENTIFY DEVICE (ECh); SMART (B0h) READ DATA (D0h),
 // READ THRESHOLDS (D1h) and RETURN STATUS (DAh); SMART READ LOG (D5h) for the log directory (00h) and Device
@@ -105,9 +107,22 @@ static void test_smc(void)
 		CHECK_REPORT(smc_allowed(smc_read_commands[i]), "listed SMC command %02X refused", smc_read_commands[i]);
 }
 
+// The one command that may go to the DVD drive: ATA IDENTIFY PACKET DEVICE (A1h). PACKET (A0h), which would carry
+// any SCSI command (vendor and unlock commands, the drive key, firmware reads) and everything else are refused.
+static void test_dvd(void)
+{
+	for (unsigned command = 0; command < 256; command++)
+		CHECK_REPORT(dvd_allowed((uint8_t)command) == (command == 0xA1), "DVD ATA command %02X: allowed %d", command,
+			dvd_allowed((uint8_t)command));
+	CHECK_REPORT(!dvd_allowed(0xA0), "PACKET is allowed");
+	CHECK_REPORT(!dvd_allowed(0x92), "DOWNLOAD MICROCODE is allowed");
+	CHECK_REPORT(!dvd_allowed(0xEC), "IDENTIFY DEVICE is allowed on the DVD drive");
+}
+
 int main(void)
 {
 	test_ata();
 	test_smc();
+	test_dvd();
 	return check_done("whitelist");
 }

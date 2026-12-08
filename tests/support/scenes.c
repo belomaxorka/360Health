@@ -1,9 +1,11 @@
 #include "scenes.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "ata_parse.h"
+#include "dvd_parse.h"
 #include "host.h"
 
 const char *scene_name(Scene scene)
@@ -114,6 +116,20 @@ static void stress_disk(DiskInfo *disk)
 	fixture_disk(&dumps, disk);
 }
 
+// A drive as its IDENTIFY PACKET DEVICE answer would name it: an ATAPI CD/DVD device, model and firmware.
+static void scene_dvd(DvdInfo *dvd, const char *model, const char *firmware)
+{
+	static uint8_t identify[512];
+	memset(identify, 0, sizeof identify);
+	put_word(identify, 0, 0x8580); // ATAPI, CD/DVD (05h), removable
+	put_string(identify, 27, 20, model);
+	put_string(identify, 23, 4, firmware);
+	put_string(identify, 10, 10, "DVDSERIAL00000000000");
+	memset(dvd, 0, sizeof *dvd);
+	dvd->identified = dvd_read_identify_packet(dvd, identify);
+	dvd->path = "handle";
+}
+
 void scene_build(Scene scene, SystemInfo *system, Thermals *thermals, DiskInfo *disk)
 {
 	memset(system, 0, sizeof *system);
@@ -128,6 +144,12 @@ void scene_build(Scene scene, SystemInfo *system, Thermals *thermals, DiskInfo *
 		thermals_from(thermals, reply, 0.5f);
 		fixture_load("hdd-st500lm012", &dumps);
 		fixture_disk(&dumps, disk);
+		// The drive's own IDENTIFY PACKET block (logs/360Health-rgh-dvd-9.log).
+		static uint8_t identify[512];
+		if (hex_load(FIXTURES_DIR "/dvd-dg16d5s/identify_packet.hex", identify, sizeof identify) != 512)
+			abort();
+		system->dvd.identified = dvd_read_identify_packet(&system->dvd, identify);
+		system->dvd.path = "handle";
 		break;
 	}
 	case SCENE_B: {
@@ -150,6 +172,11 @@ void scene_build(Scene scene, SystemInfo *system, Thermals *thermals, DiskInfo *
 		smc_reply(reply, 125.0f, 89.9f, 100.0f, 70.0f);
 		thermals_from(thermals, reply, 20.0f);
 		stress_disk(disk);
+		// A drive the app doesn't know, every field at its longest.
+		scene_dvd(&system->dvd, "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW", "WWWWWWWW");
+		system->dvd.path = "object";
+		snprintf(system->dvd.error, sizeof system->dvd.error, "%s",
+			"IDENTIFY PACKET [handle]: not ATAPI data (ATA status 51); the object way answered");
 		break;
 	}
 	default:
@@ -159,6 +186,7 @@ void scene_build(Scene scene, SystemInfo *system, Thermals *thermals, DiskInfo *
 		snprintf(disk->error, sizeof disk->error,
 			"No hard drive found (open: 0xC0000034); the object way failed too, 0xC0000034, after 2 tries");
 		disk_grade(disk);
+		snprintf(system->dvd.error, sizeof system->dvd.error, "The DVD drive did not answer in 12 s");
 		break;
 	}
 }

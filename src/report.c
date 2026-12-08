@@ -42,6 +42,25 @@ static void write_system(FILE *file, const SystemInfo *system)
 	fprintf(file, "\n");
 }
 
+// What the drive answered, or why it didn't; never its serial.
+static void write_dvd(FILE *file, const DvdInfo *dvd)
+{
+	fprintf(file, "[DVD drive]\n");
+	if (dvd->identified) {
+		char model[64];
+		dvd_model_text(dvd, model, sizeof model);
+		fprintf(file, "Model:             %s\n", model);
+		fprintf(file, "Drive says:        \"%s\" (type 0x%02X, via %s)\n", dvd->model, dvd->device_type,
+			dvd->path ? dvd->path : "?");
+		fprintf(file, "Firmware:          %s\n", dvd->firmware[0] ? dvd->firmware : "-");
+	} else {
+		fprintf(file, "Model:             not read\n");
+	}
+	if (dvd->error[0])
+		fprintf(file, "Error:             %s\n", dvd->error);
+	fprintf(file, "Custom firmware:   not detectable with read-only commands (by design)\n\n");
+}
+
 static void write_thermals(FILE *file, const Thermals *thermals)
 {
 	fprintf(file, "[Thermals]  %s\n", grade_name(thermals_grade(thermals)));
@@ -161,6 +180,7 @@ void report_write(FILE *file, const char *stamp, const SystemInfo *system, const
 	write_disk(file, disk);
 	write_thermals(file, thermals);
 	write_system(file, system);
+	write_dvd(file, &system->dvd);
 	write_diagnostics(file);
 	fprintf(file, "Grades: HDD by SMART thresholds and sector counters (as CrystalDiskInfo) and, for an SSD, life used\n"
 		      "(caution from 90%%, bad from 100%%); temperatures by rules of thumb, CPU/GPU/EDRAM caution from 80 C,\n"

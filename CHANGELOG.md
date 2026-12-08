@@ -10,6 +10,12 @@ Diagnostic logging split from user output, tested on consoles A and B; the repos
 ### Added
 - Motherboard on the System tab and in the report (Xenon, Zephyr, Falcon, Jasper, Trinity, Corona, Winchester),
   decoded from the board type the kernel keeps in `XboxHardwareInfo->Flags` bits 31..28; nothing new is read.
+- DVD drive on the System tab and in the report (**[DVD drive]**): model and firmware revision, from one read-only
+  command, ATA `IDENTIFY PACKET DEVICE`, sent through `IOCTL_IDE_PASS_THROUGH` on `\Device\CdRom0`; the drive's
+  serial is never kept. The command has its own read-only list (`src/dvd_parse.c`), spelled out again in the host
+  tests. It runs on a worker thread: a drive that doesn't answer in 12 s is reported as such and the app goes on.
+  Custom drive firmware (iXtreme, LT+) is not detected: it reports itself as stock, and nothing read-only tells them
+  apart.
 - Hang trail: before each kernel, ATA and SMC step 360Health writes the step's name to `360Health.step` beside the
   .xex and deletes it on a normal exit. If the next launch finds it, an amber notice says the previous run did not
   finish, and the report's new **[Diagnostics]** section names the step. It holds step names only.

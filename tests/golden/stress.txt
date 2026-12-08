@@ -72,6 +72,13 @@ Tray:              closing
 AV pack:           0x4F (Composite (HD))
 Orientation:       horizontal
 
+[DVD drive]
+Model:             WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW
+Drive says:        "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW" (type 0x05, via object)
+Firmware:          WWWWWWWW
+Error:             IDENTIFY PACKET [handle]: not ATAPI data (ATA status 51); the object way answered
+Custom firmware:   not detectable with read-only commands (by design)
+
 [Diagnostics]
 Last run:          did not exit normally; stopped at: disk: [handle] ATA B0/D5 log 04, 8 pages
 Diagnostic log:    on (debug.txt)

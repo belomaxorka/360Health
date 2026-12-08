@@ -551,13 +551,29 @@ static void draw_thermals(const Thermals *thermals)
 
 // ---- System ----
 
-// A row apart, with gap more between the kernel's, the SMC's and the session's groups.
+// The DVD drive as IDENTIFY PACKET DEVICE named it, beside the tray it sits behind; the report has the details when it
+// didn't answer.
+static int32_t dvd_fields(int32_t x, int32_t y, int32_t row, const DvdInfo *dvd)
+{
+	char value[64];
+	dvd_model_text(dvd, value, sizeof value);
+	field(x, y, dvd->identified ? TEXT_ARGB : LABEL_ARGB, "DVD drive", dvd->identified ? value : "not read");
+	y += row;
+	if (dvd->identified) {
+		field(x, y, TEXT_ARGB, "DVD firmware", dvd->firmware[0] ? dvd->firmware : "-");
+		y += row;
+	}
+	return y;
+}
+
+// A row apart, with a gap more between the kernel's, the SMC's and the session's groups on a full screen.
 static void draw_system(const UiState *ui, const SystemInfo *system, uint64_t now_ms)
 {
 	const int32_t x = frame.left;
 	int32_t y = frame.compact ? row_y(COMPACT_CONTENT_ROW) : (int32_t)CONTENT_Y;
 	const int32_t row = frame.compact ? CELL_H : 28;
-	const int32_t gap = frame.compact ? CELL_H / 2 : 12;
+	// No gaps on a compact screen: with the motherboard and the DVD drive, every row of a 480-line frame is taken.
+	const int32_t gap = frame.compact ? 0 : 12;
 	char value[96];
 	if (system->kernel_known)
 		snprintf(value, sizeof value, "2.0.%u.%u", system->kernel_build, system->kernel_qfe);
@@ -586,6 +602,7 @@ static void draw_system(const UiState *ui, const SystemInfo *system, uint64_t no
 		y += row;
 		field(x, y, TEXT_ARGB, "Disc tray", tray_name(system->tray));
 		y += row;
+		y = dvd_fields(x, y, row, &system->dvd);
 		snprintf(value, sizeof value, "%s (0x%02X)", av_pack_name(system->av_pack), system->av_pack);
 		field(x, y, TEXT_ARGB, "AV cable", value);
 		y += row;
@@ -594,6 +611,7 @@ static void draw_system(const UiState *ui, const SystemInfo *system, uint64_t no
 	} else {
 		field(x, y, BAD_ARGB, "SMC", "not available");
 		y += row;
+		y = dvd_fields(x, y, row, &system->dvd);
 	}
 	y += gap;
 	const time_t now = time(NULL);

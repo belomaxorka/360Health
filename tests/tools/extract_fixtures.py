@@ -26,6 +26,11 @@ SOURCES = {
     "ssd-870evo": "360Health-devgl-debug-2.log",  # console B, Samsung SSD 870 EVO, log 04h pages 00 01 04 05 06 07
 }
 
+# DVD drives: only the IDENTIFY PACKET DEVICE block.
+DVD_SOURCES = {
+    "dvd-dg16d5s": "360Health-rgh-dvd-9.log",  # console A (Corona), Lite-On DG-16D5S, firmware 1175
+}
+
 HEX_LINE = re.compile(r"^  ([0-9A-F]{4}):((?: [0-9A-F]{2})+)\s*$")
 STEP_LOG = re.compile(r"ATA B0/D5 log ([0-9A-F]{2}), (\d+) pages")
 DEVSTAT_PAGE = re.compile(r"^devstat: page ([0-9A-F]{2}):$")
@@ -33,7 +38,8 @@ STATUS = re.compile(r"smart: status registers after: cyl_low ([0-9A-F]{2}), cyl_
 
 
 def parse_log(path):
-    """The buffers a debug log dumps, by name: identify, smart_data, smart_thresholds, log_directory, page_NN."""
+    """The buffers a debug log dumps, by name: identify, identify_packet, smart_data, smart_thresholds, log_directory,
+    page_NN."""
     blocks, target, last_log = {}, None, None
     status = None
     for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
@@ -50,6 +56,8 @@ def parse_log(path):
             last_log = step.group(1)
         if "IDE_PASS_THROUGH EC/" in line:
             target = "identify"
+        elif "IDE_PASS_THROUGH A1:" in line:
+            target = "identify_packet"
         elif "IDE_PASS_THROUGH B0/D0" in line:
             target = "smart_data"
         elif "IDE_PASS_THROUGH B0/D1" in line:
@@ -108,6 +116,16 @@ def extract(logs, out):
         assert status, f"{log_name}: no SMART RETURN STATUS registers"
         write_hex(folder / "smart_status.hex", status, [source, "SMART RETURN STATUS: cylinder low, cylinder high"])
         print(f"{name}: {', '.join(sorted(['identify', 'smart_data', 'smart_thresholds', 'log_directory'] + (['devstat'] if pages else [])))}")
+    for name, log_name in DVD_SOURCES.items():
+        blocks, _ = parse_log(logs / log_name)
+        data = blocks["identify_packet"]
+        assert len(data) == 512, f"{log_name}: identify_packet has {len(data)} bytes"
+        folder = out / name
+        folder.mkdir(parents=True, exist_ok=True)
+        write_hex(folder / "identify_packet.hex", scrub_identify(data),
+                  [f"from logs/{log_name} by tests/tools/extract_fixtures.py",
+                   "IDENTIFY PACKET DEVICE; serial (words 10-19) and words 108-111 zeroed"])
+        print(f"{name}: identify_packet")
 
 
 def ata_string(data, first_word, words):
@@ -118,7 +136,7 @@ def ata_string(data, first_word, words):
 
 
 def known_serials(logs):
-    """Every drive serial the logs reveal: unblanked IDENTIFY dumps and "serial: X" lines."""
+    """Every drive serial the logs reveal: unblanked IDENTIFY (and IDENTIFY PACKET) dumps and "serial: X" lines."""
     serials = set()
     for log in sorted(logs.glob("*")):
         if not log.is_file():
@@ -128,11 +146,12 @@ def known_serials(logs):
             serials.add(match.group(1))
         if log.suffix == ".log":
             blocks, _ = parse_log(log)
-            identify = blocks.get("identify")
-            if identify and len(identify) >= 40 and identify[20:40] != b"*" * 20:
-                serial = ata_string(identify, 10, 10)
-                if len(serial) >= 6:
-                    serials.add(serial)
+            for key in ("identify", "identify_packet"):
+                identify = blocks.get(key)
+                if identify and len(identify) >= 40 and identify[20:40] != b"*" * 20:
+                    serial = ata_string(identify, 10, 10)
+                    if len(serial) >= 6:
+                        serials.add(serial)
     return serials
 
 
