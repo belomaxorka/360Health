@@ -25,9 +25,11 @@ static void write_system(FILE *file, const SystemInfo *system)
 		fprintf(file, "Kernel:            2.0.%u.%u\n", system->kernel_build, system->kernel_qfe);
 	else
 		fprintf(file, "Kernel:            unknown\n");
-	if (system->hardware_known)
+	if (system->hardware_known) {
+		fprintf(file, "Motherboard:       %s\n", board_name(system->hardware_flags));
 		fprintf(file, "Hardware flags:    0x%08X (%u CPU threads, PCI bridge rev 0x%02X)\n",
 			(unsigned)system->hardware_flags, system->cpus, system->pci_bridge_revision);
+	}
 	if (system->smc_known) {
 		fprintf(file, "SMC version:       %u.%u\n", system->smc_major, system->smc_minor);
 		fprintf(file, "Power-on reason:   0x%02X\n", system->power_on_reason);

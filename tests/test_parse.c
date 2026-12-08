@@ -1016,6 +1016,15 @@ static void test_grades(void)
 	CHECK_STR(av_pack_name(0x1F), "HDMI");
 	CHECK_STR(av_pack_name(0x03), "Composite");
 	CHECK_STR(av_pack_name(0x00), "unknown");
+	CHECK_STR(board_name(0x00000223), "Xenon"); // console B
+	CHECK_STR(board_name(0x10000000), "Zephyr");
+	CHECK_STR(board_name(0x20000000), "Falcon");
+	CHECK_STR(board_name(0x30000000), "Jasper");
+	CHECK_STR(board_name(0x40000000), "Trinity");
+	CHECK_STR(board_name(0x50000227), "Corona"); // console A
+	CHECK_STR(board_name(0x6FFFFFFF), "Winchester");
+	CHECK_STR(board_name(0x70000000), "unknown");
+	CHECK_STR(board_name(0xFFFFFFFF), "unknown");
 	CHECK_CONTEXT("%s", "");
 }
 

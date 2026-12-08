@@ -64,6 +64,7 @@ Board     76.7    50.0    90.0   BAD
 
 [System]
 Kernel:            2.0.65535.65535
+Motherboard:       unknown
 Hardware flags:    0xFFFFFFFF (255 CPU threads, PCI bridge rev 0xFF)
 SMC version:       255.255
 Power-on reason:   0xFF

@@ -50,6 +50,7 @@ Board     47.4    46.7    47.7   GOOD
 
 [System]
 Kernel:            2.0.17559.0
+Motherboard:       Corona
 Hardware flags:    0x50000227 (6 CPU threads, PCI bridge rev 0x90)
 SMC version:       2.5
 Power-on reason:   0x55

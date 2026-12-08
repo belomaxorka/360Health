@@ -22,8 +22,8 @@ void system_read(SystemInfo *info)
 		info->hardware_flags = kx.hardware_info->flags;
 		info->cpus = kx.hardware_info->number_of_processors;
 		info->pci_bridge_revision = kx.hardware_info->pci_bridge_revision_id;
-		HLOG_I("system: hardware flags 0x%08X, CPUs %u, PCI bridge rev 0x%02X", (unsigned)info->hardware_flags,
-			info->cpus, info->pci_bridge_revision);
+		HLOG_I("system: hardware flags 0x%08X (%s), CPUs %u, PCI bridge rev 0x%02X", (unsigned)info->hardware_flags,
+			board_name(info->hardware_flags), info->cpus, info->pci_bridge_revision);
 		hlog_hex(kx.hardware_info, sizeof *kx.hardware_info);
 	}
 	smc_read_system(info);

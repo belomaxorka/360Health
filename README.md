@@ -29,7 +29,7 @@ with live temperatures. It never writes anything to the drive.
   approximate). Life used counts towards the grade.
 - **Thermals.** CPU, GPU, EDRAM and board temperatures, refreshed every second, with the session's min / max, a
   one-minute graph and a grade for each sensor.
-- **System.** Kernel and SMC versions, power-on reason, tray state, AV cable and console orientation.
+- **System.** Motherboard (Xenon to Winchester), kernel and SMC versions, power-on reason, tray state, AV cable and console orientation.
 - **Report export.** One button saves a plain-text report beside the app, with the drive serial masked, ready to
   attach to a forum post or an issue.
 - **SD and HD output.** HDMI and VGA at 720p / 1080p, 4:3 screens letterboxed, and a compact layout for composite

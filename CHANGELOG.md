@@ -8,6 +8,8 @@ and versions follow [Semantic Versioning](https://semver.org/) (0.x: research, a
 Diagnostic logging split from user output, tested on consoles A and B; the repository tidied for a public release.
 
 ### Added
+- Motherboard on the System tab and in the report (Xenon, Zephyr, Falcon, Jasper, Trinity, Corona, Winchester),
+  decoded from the board type the kernel keeps in `XboxHardwareInfo->Flags` bits 31..28; nothing new is read.
 - Hang trail: before each kernel, ATA and SMC step 360Health writes the step's name to `360Health.step` beside the
   .xex and deletes it on a normal exit. If the next launch finds it, an amber notice says the previous run did not
   finish, and the report's new **[Diagnostics]** section names the step. It holds step names only.

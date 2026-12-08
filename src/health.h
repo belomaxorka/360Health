@@ -49,6 +49,8 @@ bool smc_poll_live(SystemInfo *info);
 // Logs how many SMC queries ran and how long they took.
 void smc_log_stats(void);
 const char *tray_name(uint8_t tray);
+// The motherboard the kernel names in XboxHardwareInfo->Flags bits 31..28: "Xenon" to "Winchester", or "unknown".
+const char *board_name(uint32_t hardware_flags);
 const char *av_pack_name(uint8_t value);
 
 // ---- Thermals (SMC 0x07, read once a second) ----
