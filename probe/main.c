@@ -15,7 +15,7 @@
 #include "xsdk/present.h"
 #include "xsdk/text.h"
 
-#define PROBE_VERSION "0.4.1"
+#define PROBE_VERSION "0.5.0"
 
 const char app_version[] = PROBE_VERSION;
 

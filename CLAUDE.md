@@ -30,8 +30,8 @@ xsdk's own docs are the reference for its API: `~/xsdk/docs/GUIDE.md`, `PITFALLS
 - The drive: `NtCreateFile("\Device\Harddisk0\Partition0")` + `NtDeviceIoControlFile(IOCTL_IDE_PASS_THROUGH
   0x4D028)` with the original Xbox layout. Data buffers from `MmAllocatePhysicalMemoryEx`. Commands with no data
   phase (SMART RETURN STATUS) must carry no buffer.
-- **Read-only, always.** ATA commands go through the whitelist in `probe/disk.c` (`IDENTIFY`, SMART `D0/D1/DA`);
-  SMC commands through the read list in `probe/smc.c` (never `0x8x/0x9x`). Never write to the drive, never touch
+- **Read-only, always.** ATA commands go through the whitelist in `probe/disk.c` (`IDENTIFY`, SMART `D0/D1/DA`,
+  and `D5` READ LOG for log `00h` and `04h` only); SMC commands through the read list in `probe/smc.c` (never `0x8x/0x9x`). Never write to the drive, never touch
   the security sector except to read it.
 - ATA data is little-endian words on a big-endian CPU: parse byte by byte.
 

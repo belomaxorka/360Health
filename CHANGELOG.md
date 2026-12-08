@@ -5,6 +5,10 @@ and versions follow [Semantic Versioning](https://semver.org/) (0.x: research, a
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-09
+
+SSD health, tested on console A (HDD, no Device Statistics log) and console B (Samsung 870 EVO SSD).
+
 ### Added
 - SSD health. The HDD tab (both layouts) and the report show the drive type from IDENTIFY (`SSD (TRIM)` from word 217
   = 1 and word 169 bit 0, or `HDD, 5400 rpm`), the **life used** (%) and the **data written** (GB / TB), each with
@@ -98,7 +102,8 @@ the drive. Tested only, never published as a binary; superseded by 0.3.0.
 - Repository: README (EN/RU), MIT license, research notes, issue template.
 - First probe draft for the Microsoft XDK (never built; replaced in 0.2.0).
 
-[Unreleased]: https://github.com/belomaxorka/360Health/compare/v0.4.1...HEAD
+[Unreleased]: https://github.com/belomaxorka/360Health/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/belomaxorka/360Health/compare/v0.4.1...v0.5.0
 [0.4.1]: https://github.com/belomaxorka/360Health/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/belomaxorka/360Health/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/belomaxorka/360Health/compare/v0.1.0...v0.3.0
