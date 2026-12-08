@@ -47,9 +47,13 @@ curl.exe -s --netrc "ftp://<console-ip>/Hdd1/Apps/360Health/360Health.log" -o lo
 ```
 
 The owner launches the `.xex` from Aurora (Hdd1 > Apps > 360Health) and exits with **B**; FTP is down while a
-title runs. The log is written line by line: a log without `exit: status` ended in a hang or crash. `logs/` is
-git-ignored because logs hold the drive serial; never commit a serial. Console B (DevGL, Zero Fuses) is next to
-test. Record every run in `docs/research.md`.
+title runs. A release build keeps no log unless `debug.txt` sits beside the `.xex` (no dumps then); the debug build
+(`-DHEALTH_DEBUG_LOG=ON`, e.g. `probe/build-debug`, deployed as `360Health-debug.xex`) always logs, dumps included,
+to `360Health-debug.log`. Log through `probe/hlog.h`, never `xsdk_log_write` directly (docs/logging-design.md). The
+log is written line by line: a log without `exit: status` ended in a hang or crash; without a log, a
+`360Health.step` left beside the `.xex` names the step a run stopped at. `logs/` is git-ignored because old logs
+hold the drive serial; never commit a serial. Console B is DevGL (Zero Fuses). Record every run in
+`docs/research.md`.
 
 ## Versions and releases
 
@@ -57,7 +61,8 @@ test. Record every run in `docs/research.md`.
   equal. Every change gets a line under `## [Unreleased]` in CHANGELOG.md (Keep a Changelog).
 - To release: move Unreleased into `## [X.Y.Z] - date`, bump the version, commit, push, then
   `git tag -a vX.Y.Z -m "360Health X.Y.Z" && git push origin vX.Y.Z`. CI (`.github/workflows/build.yml`) checks the
-  tag matches the code, builds, and publishes a pre-release with the `.xex`, a zip and the CHANGELOG section.
-- CI pins xsdk to a commit (`XSDK_REF`); the toolchain is cached, so a build takes about a minute. Bumping
-  `XSDK_REF` rebuilds the toolchain (~25 min).
+  tag matches the code, builds both builds, and publishes a pre-release with the `.xex`, `360Health-debug.xex`, a
+  zip and the CHANGELOG section.
+- CI pins xsdk to a commit (`XSDK_REF`); the toolchain is cached, so a build takes about a minute. The cache key
+  hashes `xsdk/tools/toolchain/**`: bumping `XSDK_REF` rebuilds the toolchain (~25 min) only if that folder changed.
 - Commit or push only when the owner asks.

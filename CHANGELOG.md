@@ -5,6 +5,30 @@ and versions follow [Semantic Versioning](https://semver.org/) (0.x: research, a
 
 ## [Unreleased]
 
+Diagnostic logging split from user output (docs/logging-design.md), tested on consoles A and B.
+
+### Added
+- Hang trail: before each kernel, ATA and SMC step 360Health writes the step's name to `360Health.step` beside the
+  .xex and deletes it on a normal exit. If the next launch finds it, an amber notice says the previous run did not
+  finish, and the report's new **[Diagnostics]** section names the step. It holds step names only.
+- `debug.txt` beside the .xex keeps `360Health.log` on a release build: errors, steps and readings, no hex dumps.
+- Debug build (`-DHEALTH_DEBUG_LOG=ON`), published by CI as `360Health-debug.xex`: always logs, hex dumps included.
+- The log names each step *before* its call (`step: …`), so a hang's last line is the call that hung, and gives the
+  ATA status and error registers after each pass-through command, and the xsdk commit.
+
+### Changed
+- **The release build writes no log by default.** xsdk opens `360Health.log` before `main`; without `debug.txt`
+  360Health closes and deletes it at once. The report on X is the only file left.
+- All logging goes through `probe/hlog.h` (levels error / trace / info / dump, compile-time ceiling) in place of
+  direct `xsdk_log_write` calls. Release builds compile the dumps out and no longer send SMC commands 04 and 16,
+  which were only dumped.
+- The status line shows in place of the button hints when the two would overlap (long messages, 4:3 frames).
+
+### Security
+- Hex dumps of IDENTIFY blank the serial (words 10-19) and the World Wide Name (words 108-111), which the log used to
+  hold in full. `-DHLOG_UNREDACTED` keeps them, for research only.
+- README and the issue template ask for the report, and for a log only when made with `debug.txt` or the debug build.
+
 ## [0.5.0] - 2026-12-09
 
 SSD health, tested on console A (HDD, no Device Statistics log) and console B (Samsung 870 EVO SSD).

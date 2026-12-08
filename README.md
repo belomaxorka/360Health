@@ -75,7 +75,11 @@ Tested on something not listed? Please open a [probe report](../../issues/new?te
    | D-pad ↑/↓ | Scroll the SMART table |
    | **X** | Save a text report, `360Health-YYYYMMDD-HHMMSS.txt`, beside the `.xex` |
    | **B** or **Back** | Exit |
-3. The report (the drive serial masked) and `360Health.log` are there to attach to an issue.
+3. To report a problem, attach the report (the drive serial is masked). If the previous run hung or crashed, the next
+   launch says so and the report's **[Diagnostics]** section names the step it stopped at.
+4. 360Health keeps no log by default. For a log, put an empty `debug.txt` beside the `.xex`: the next run writes
+   `360Health.log` (steps and readings, no raw dumps). Developers can use `360Health-debug.xex` from the release,
+   which always logs and adds hex dumps. Logs mask the serial and the drive's World Wide Name.
 
 ## Roadmap
 

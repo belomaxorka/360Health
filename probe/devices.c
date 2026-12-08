@@ -5,7 +5,7 @@
 
 #include "kx.h"
 #include "health.h"
-#include "xsdk/log.h"
+#include "hlog.h"
 
 typedef struct {
 	ANSI_STRING name;
@@ -18,8 +18,9 @@ static void list_directory(const char *path)
 	kx_ansi(&name, path);
 	const OBJECT_ATTRIBUTES attributes = { 0, &name, OBJ_CASE_INSENSITIVE };
 	HANDLE directory = 0;
+	hlog_step("devices: list %s", path);
 	NTSTATUS status = kx.nt_open_directory_object(&directory, &attributes);
-	xsdk_log_write("devices: open %s: 0x%08X", path, (unsigned)status);
+	HLOG_T("devices: open %s: 0x%08X", path, (unsigned)status);
 	if (!NT_SUCCESS(status))
 		return;
 
@@ -42,17 +43,17 @@ static void list_directory(const char *path)
 		memcpy(entry, text, length);
 		entry[length] = 0;
 		const uint32_t type = info->type;
-		xsdk_log_write("devices:   %-32s type %c%c%c%c (0x%08X)", entry, (char)(type >> 24), (char)(type >> 16),
+		HLOG_I("devices:   %-32s type %c%c%c%c (0x%08X)", entry, (char)(type >> 24), (char)(type >> 16),
 			(char)(type >> 8), (char)type, (unsigned)type);
 	}
-	xsdk_log_write("devices: %s: %d entries, ended with 0x%08X", path, count, (unsigned)status);
+	HLOG_I("devices: %s: %d entries, ended with 0x%08X", path, count, (unsigned)status);
 	NtClose(directory);
 }
 
 void devices_log(void)
 {
 	if (!kx.nt_open_directory_object || !kx.nt_query_directory_object) {
-		xsdk_log_write("devices: directory exports not found");
+		HLOG_E("devices: directory exports not found");
 		return;
 	}
 	list_directory("\\Device");

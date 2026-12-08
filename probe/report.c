@@ -5,7 +5,7 @@
 #include <time.h>
 
 #include "health.h"
-#include "xsdk/log.h"
+#include "hlog.h"
 
 // The serial goes into reports people post, so only its last four characters do.
 static void masked_serial(const char *serial, char *out, size_t out_bytes)
@@ -134,6 +134,21 @@ static void write_disk(FILE *file, const DiskInfo *disk)
 	fprintf(file, "\n");
 }
 
+// The last run's end, from the hang trail, and whether this run keeps a log: the report is what users attach, and a
+// hang can only show up here, on the run after it.
+static void write_diagnostics(FILE *file)
+{
+	const char *const last_step = hlog_last_run_step();
+	fprintf(file, "[Diagnostics]\n");
+	if (last_step[0])
+		fprintf(file, "Last run:          did not exit normally; stopped at: %s\n", last_step);
+	else
+		fprintf(file, "Last run:          exited normally (or no trail)\n");
+	fprintf(file, "Diagnostic log:    %s\n\n",
+		hlog_level == HLOG_OFF ? "off (put debug.txt beside the .xex to keep 360Health.log)" :
+		hlog_level == HLOG_DUMP ? "on, debug build" : "on (debug.txt)");
+}
+
 bool report_export(const SystemInfo *system, const Thermals *thermals, const DiskInfo *disk, char *message,
 	size_t message_bytes)
 {
@@ -149,7 +164,7 @@ bool report_export(const SystemInfo *system, const Thermals *thermals, const Dis
 	FILE *file = fopen(name, "w");
 	if (!file) {
 		snprintf(message, message_bytes, "Could not save %s: %s", name, strerror(errno));
-		xsdk_log_write("report: %s", message);
+		HLOG_E("report: %s", message);
 		return false;
 	}
 	const Grade overall = grade_worst(disk->grade, thermals_grade(thermals));
@@ -159,6 +174,7 @@ bool report_export(const SystemInfo *system, const Thermals *thermals, const Dis
 	write_disk(file, disk);
 	write_thermals(file, thermals);
 	write_system(file, system);
+	write_diagnostics(file);
 	fprintf(file, "Grades: HDD by SMART thresholds and sector counters (as CrystalDiskInfo) and, for an SSD, life used\n"
 		      "(caution from 90%%, bad from 100%%); temperatures by rules of thumb, CPU/GPU/EDRAM caution from 80 C,\n"
 		      "bad from 90 C, board 60 C / 70 C. \"approx.\" values come from vendor SMART attributes, not the ATA\n"
@@ -167,10 +183,10 @@ bool report_export(const SystemInfo *system, const Thermals *thermals, const Dis
 	const bool ok = !ferror(file);
 	if (fclose(file) != 0 || !ok) {
 		snprintf(message, message_bytes, "Could not write %s: %s", name, strerror(errno));
-		xsdk_log_write("report: %s", message);
+		HLOG_E("report: %s", message);
 		return false;
 	}
 	snprintf(message, message_bytes, "Saved %s", name);
-	xsdk_log_write("report: saved %s", name);
+	HLOG_I("report: saved %s", name);
 	return true;
 }

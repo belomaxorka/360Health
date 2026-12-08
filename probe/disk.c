@@ -6,7 +6,7 @@
 
 #include "health.h"
 #include "kx.h"
-#include "xsdk/log.h"
+#include "hlog.h"
 
 enum {
 	ATA_IDENTIFY = 0xEC,
@@ -82,7 +82,7 @@ static NTSTATUS ata_send(const DISK *disk, uint8_t command, uint8_t feature, uin
 	uint8_t *out, IDEREGS *registers_after)
 {
 	if (!ata_allowed(command, feature, log_address) || pages < 1 || pages > MAX_LOG_PAGES) {
-		xsdk_log_write("disk: ATA %02X/%02X (log %02X, %u pages) refused: not on the read-only list", command, feature,
+		HLOG_E("disk: ATA %02X/%02X (log %02X, %u pages) refused: not on the read-only list", command, feature,
 			log_address, pages);
 		return STATUS_INVALID_PARAMETER;
 	}
@@ -104,15 +104,18 @@ static NTSTATUS ata_send(const DISK *disk, uint8_t command, uint8_t feature, uin
 	request.data = has_data ? sector : NULL;
 	memset(sector, 0, bytes);
 
+	if (read_log)
+		hlog_step("disk: [%s] ATA %02X/%02X log %02X, %u pages", disk->name, command, feature, log_address, pages);
+	else
+		hlog_step("disk: [%s] ATA %02X/%02X", disk->name, command, feature);
 	uint32_t returned = 0;
 	const NTSTATUS status =
 		disk_ioctl(disk, IOCTL_IDE_PASS_THROUGH, &request, sizeof request, &request, sizeof request, &returned);
-	if (read_log)
-		xsdk_log_write("disk: [%s] IDE_PASS_THROUGH %02X/%02X log %02X, %u pages: status 0x%08X, returned %u",
-			disk->name, command, feature, log_address, pages, (unsigned)status, (unsigned)returned);
-	else
-		xsdk_log_write("disk: [%s] IDE_PASS_THROUGH %02X/%02X: status 0x%08X, returned %u", disk->name, command,
-			feature, (unsigned)status, (unsigned)returned);
+	// The registers as the call returns them: the command register then holds the drive's status and features its
+	// error (docs/research.md run 9: 58h after a data command, 50h after RETURN STATUS, error 00h).
+	HLOG_T("disk: [%s] IDE_PASS_THROUGH %02X/%02X: status 0x%08X, returned %u, ATA status %02X, error %02X",
+		disk->name, command, feature, (unsigned)status, (unsigned)returned, request.registers.command,
+		request.registers.features);
 	if (registers_after)
 		*registers_after = request.registers;
 	if (out)
@@ -176,7 +179,7 @@ static void read_identify(DiskInfo *info, const uint8_t *data)
 	info->sectors = lba48 ? lba48 : lba28;
 	info->smart_supported = word(data, 82) & 1;
 	info->smart_enabled = word(data, 85) & 1;
-	xsdk_log_write("disk: %s, fw %s, %llu sectors, SMART supported %d, enabled %d", info->model, info->firmware,
+	HLOG_I("disk: %s, fw %s, %llu sectors, SMART supported %d, enabled %d", info->model, info->firmware,
 		(unsigned long long)info->sectors, info->smart_supported, info->smart_enabled);
 
 	// ACS-3 7.12.7.79 / A.11.5.4: word 217, the nominal media rotation rate: 0001h non-rotating, 0401h-FFFEh rpm,
@@ -194,7 +197,7 @@ static void read_identify(DiskInfo *info, const uint8_t *data)
 	const uint32_t sector_words = (uint32_t)word(data, 117) | (uint32_t)word(data, 118) << 16;
 	info->logical_sector_bytes =
 		(sector_info & 0xC000) == 0x4000 && sector_info & 0x1000 && sector_words ? sector_words * 2 : SECTOR_BYTES;
-	xsdk_log_write("disk: word 217 = 0x%04X (%s), TRIM %d, %u-byte logical sectors", rotation,
+	HLOG_I("disk: word 217 = 0x%04X (%s), TRIM %d, %u-byte logical sectors", rotation,
 		info->type == DRIVE_TYPE_SSD ? "SSD" : info->type == DRIVE_TYPE_HDD ? "rpm" : "unknown", info->trim,
 		(unsigned)info->logical_sector_bytes);
 }
@@ -284,7 +287,7 @@ static bool is_sector_counter(uint8_t id)
 
 static void read_smart(DiskInfo *info, const uint8_t *data, const uint8_t *thresholds)
 {
-	xsdk_log_write("smart: ID  name                        cur wst thr  raw");
+	HLOG_I("smart: ID  name                        cur wst thr  raw");
 	for (int i = 0; i < SMART_MAX_ATTRIBUTES; i++) {
 		const uint8_t *entry = data + 2 + i * 12;
 		if (!entry[0])
@@ -308,7 +311,7 @@ static void read_smart(DiskInfo *info, const uint8_t *data, const uint8_t *thres
 			attribute->grade = GRADE_BAD;
 		else if (is_sector_counter(attribute->id) && raw32)
 			attribute->grade = GRADE_CAUTION;
-		xsdk_log_write("smart: %02X  %-27s %3u %3u %3u  %llu", attribute->id, smart_name(attribute->id),
+		HLOG_I("smart: %02X  %-27s %3u %3u %3u  %llu", attribute->id, smart_name(attribute->id),
 			attribute->value, attribute->worst, attribute->threshold, (unsigned long long)attribute->raw);
 		// Raw packs the current, lowest and highest temperature into bytes 0, 2 and 4.
 		if ((attribute->id == 0xC2 || (attribute->id == 0xBE && !info->have_temperature)) && entry[5] &&
@@ -350,7 +353,7 @@ static bool page_header_ok(const uint8_t *page, uint8_t number)
 	const uint16_t revision = (uint16_t)(page[0] | page[1] << 8);
 	if (revision && page[2] == number)
 		return true;
-	xsdk_log_write("devstat: page %02X header: revision %04X, page %02X: not used", number, revision, page[2]);
+	HLOG_I("devstat: page %02X header: revision %04X, page %02X: not used", number, revision, page[2]);
 	return false;
 }
 
@@ -387,7 +390,7 @@ static void read_general_page(DeviceStatistics *stats, const uint8_t *page)
 		stats->sectors_written = value & 0xFFFFFFFFFFFFull;
 	if ((stats->have_read = statistic(page, 40, &value)))
 		stats->sectors_read = value & 0xFFFFFFFFFFFFull;
-	xsdk_log_write("devstat: general: power-on hours %s%lu, sectors written %s%llu, read %s%llu",
+	HLOG_I("devstat: general: power-on hours %s%lu, sectors written %s%llu, read %s%llu",
 		stats->have_hours ? "" : "(none) ", (unsigned long)stats->power_on_hours, stats->have_written ? "" : "(none) ",
 		(unsigned long long)stats->sectors_written, stats->have_read ? "" : "(none) ",
 		(unsigned long long)stats->sectors_read);
@@ -401,7 +404,7 @@ static void read_temperature_page(DeviceStatistics *stats, const uint8_t *page)
 	stats->have_temperature = temperature_value(page, 8, &stats->temperature);
 	stats->have_highest = temperature_value(page, 32, &stats->highest);
 	stats->have_lowest = temperature_value(page, 40, &stats->lowest);
-	xsdk_log_write("devstat: temperature: current %s%d, highest %s%d, lowest %s%d",
+	HLOG_I("devstat: temperature: current %s%d, highest %s%d, lowest %s%d",
 		stats->have_temperature ? "" : "(none) ", stats->temperature, stats->have_highest ? "" : "(none) ",
 		stats->highest, stats->have_lowest ? "" : "(none) ", stats->lowest);
 }
@@ -414,7 +417,7 @@ static void read_solid_state_page(DeviceStatistics *stats, const uint8_t *page)
 		return;
 	if ((stats->have_used = statistic(page, 8, &value)))
 		stats->percent_used = (uint8_t)value;
-	xsdk_log_write("devstat: solid state: percentage used %s%u", stats->have_used ? "" : "(none) ",
+	HLOG_I("devstat: solid state: percentage used %s%u", stats->have_used ? "" : "(none) ",
 		stats->percent_used);
 }
 
@@ -425,14 +428,14 @@ static void read_device_statistics(const DISK *disk, DeviceStatistics *stats)
 	static uint8_t pages[BUFFER_BYTES];
 	if (!NT_SUCCESS(ata_send(disk, ATA_SMART, SMART_READ_LOG, LOG_DIRECTORY, 1, pages, NULL))) {
 		snprintf(stats->note, sizeof stats->note, "SMART log directory not readable");
-		xsdk_log_write("devstat: %s", stats->note);
+		HLOG_E("devstat: %s", stats->note);
 		return;
 	}
-	kx_log_hex(pages, SECTOR_BYTES);
+	hlog_hex(pages, SECTOR_BYTES);
 	// Table A.4: the SMART Logging Version word at 0, then the page count of log address n at byte 2n.
 	const uint16_t version = word(pages, 0);
 	stats->log_pages = pages[2 * LOG_DEVICE_STATISTICS];
-	xsdk_log_write("devstat: SMART log directory version %04X, log 04h has %u pages", version, stats->log_pages);
+	HLOG_I("devstat: SMART log directory version %04X, log 04h has %u pages", version, stats->log_pages);
 	if (!stats->log_pages) {
 		snprintf(stats->note, sizeof stats->note, "No Device Statistics log");
 		return;
@@ -440,11 +443,11 @@ static void read_device_statistics(const DISK *disk, DeviceStatistics *stats)
 
 	if (!NT_SUCCESS(ata_send(disk, ATA_SMART, SMART_READ_LOG, LOG_DEVICE_STATISTICS, 1, pages, NULL))) {
 		snprintf(stats->note, sizeof stats->note, "Device Statistics page 0 not readable");
-		xsdk_log_write("devstat: %s", stats->note);
+		HLOG_E("devstat: %s", stats->note);
 		return;
 	}
-	xsdk_log_write("devstat: page 00:");
-	kx_log_hex(pages, SECTOR_BYTES);
+	HLOG_D("devstat: page 00:");
+	hlog_hex(pages, SECTOR_BYTES);
 	if (!page_header_ok(pages, 0x00)) {
 		snprintf(stats->note, sizeof stats->note, "Device Statistics page 0 empty");
 		return;
@@ -457,7 +460,7 @@ static void read_device_statistics(const DISK *disk, DeviceStatistics *stats)
 		stats->pages[stats->page_count++] = pages[9 + i];
 		snprintf(list + strlen(list), sizeof list - strlen(list), " %02X", pages[9 + i]);
 	}
-	xsdk_log_write("devstat: %d pages listed:%s", entries, list);
+	HLOG_I("devstat: %d pages listed:%s", entries, list);
 
 	uint8_t last = 0;
 	static const uint8_t wanted[] = { 0x01, 0x05, 0x07 };
@@ -468,19 +471,19 @@ static void read_device_statistics(const DISK *disk, DeviceStatistics *stats)
 		return;
 	uint8_t count = (uint8_t)(last + 1);
 	if (count > stats->log_pages) {
-		xsdk_log_write("devstat: page %02X listed, but the directory gives the log %u pages", last, stats->log_pages);
+		HLOG_I("devstat: page %02X listed, but the directory gives the log %u pages", last, stats->log_pages);
 		count = stats->log_pages;
 	}
 	if (count < 2)
 		return;
 	if (!NT_SUCCESS(ata_send(disk, ATA_SMART, SMART_READ_LOG, LOG_DEVICE_STATISTICS, count, pages, NULL))) {
 		snprintf(stats->note, sizeof stats->note, "Device Statistics pages 0-%u not readable", count - 1u);
-		xsdk_log_write("devstat: %s", stats->note);
+		HLOG_E("devstat: %s", stats->note);
 		return;
 	}
-	for (uint8_t p = 1; p < count; p++) {
-		xsdk_log_write("devstat: page %02X:", p);
-		kx_log_hex(pages + p * SECTOR_BYTES, SECTOR_BYTES);
+	for (uint8_t p = 1; hlog_dumps() && p < count; p++) {
+		HLOG_D("devstat: page %02X:", p);
+		hlog_hex(pages + p * SECTOR_BYTES, SECTOR_BYTES);
 	}
 	if (page_listed(stats, 0x01) && count > 0x01)
 		read_general_page(stats, pages + 0x01 * SECTOR_BYTES);
@@ -541,7 +544,7 @@ static void derive_health(DiskInfo *info)
 	char wear[48], written[48];
 	disk_wear_text(info, wear, sizeof wear);
 	disk_written_text(info, written, sizeof written);
-	xsdk_log_write("disk: life used %s; written %s", wear, written);
+	HLOG_I("disk: life used %s; written %s", wear, written);
 }
 
 void disk_type_text(const DiskInfo *disk, char *out, size_t out_bytes)
@@ -656,9 +659,10 @@ static void probe_geometry(const DISK *disk)
 {
 	uint32_t geometry[2] = { 0, 0 };
 	uint32_t returned = 0;
+	hlog_step("disk: [%s] GET_DRIVE_GEOMETRY", disk->name);
 	const NTSTATUS status =
 		disk_ioctl(disk, IOCTL_DISK_GET_DRIVE_GEOMETRY, NULL, 0, geometry, sizeof geometry, &returned);
-	xsdk_log_write("disk: [%s] GET_DRIVE_GEOMETRY: status 0x%08X, %u sectors of %u bytes", disk->name,
+	HLOG_T("disk: [%s] GET_DRIVE_GEOMETRY: status 0x%08X, %u sectors of %u bytes", disk->name,
 		(unsigned)status, (unsigned)geometry[0], (unsigned)geometry[1]);
 }
 
@@ -673,7 +677,7 @@ static bool read_ata(const DISK *disk, DiskInfo *info)
 		snprintf(info->error, sizeof info->error, "IDENTIFY [%s] failed: 0x%08X", disk->name, (unsigned)status);
 		return false;
 	}
-	kx_log_hex(identify, SECTOR_BYTES);
+	hlog_hex_identify(identify);
 	if (!looks_like_identify(identify)) {
 		snprintf(info->error, sizeof info->error, "IDENTIFY [%s]: data is not IDENTIFY", disk->name);
 		return false;
@@ -684,7 +688,7 @@ static bool read_ata(const DISK *disk, DiskInfo *info)
 
 	status = ata_command(disk, ATA_SMART, SMART_RETURN_STATUS, NULL, &registers);
 	if (NT_SUCCESS(status)) {
-		xsdk_log_write("smart: status registers after: cyl_low %02X, cyl_high %02X", registers.cyl_low,
+		HLOG_I("smart: status registers after: cyl_low %02X, cyl_high %02X", registers.cyl_low,
 			registers.cyl_high);
 		if (registers.cyl_low == 0x4F && registers.cyl_high == 0xC2)
 			info->smart_status = SMART_STATUS_PASSED;
@@ -694,10 +698,10 @@ static bool read_ata(const DISK *disk, DiskInfo *info)
 
 	info->have_smart = NT_SUCCESS(ata_command(disk, ATA_SMART, SMART_READ_DATA, data, NULL));
 	if (info->have_smart)
-		kx_log_hex(data, SECTOR_BYTES);
+		hlog_hex(data, SECTOR_BYTES);
 	info->have_thresholds = NT_SUCCESS(ata_command(disk, ATA_SMART, SMART_READ_THRESHOLDS, thresholds, NULL));
 	if (info->have_thresholds)
-		kx_log_hex(thresholds, SECTOR_BYTES);
+		hlog_hex(thresholds, SECTOR_BYTES);
 	if (info->have_smart)
 		read_smart(info, data, info->have_thresholds ? thresholds : NULL);
 	if (info->smart_enabled)
@@ -712,17 +716,18 @@ static void log_security_sector(const DISK *disk)
 {
 	enum { OFFSET = 0x2000, FIRMWARE = 0x018, MODEL = 0x020, IRP_MJ_READ = 2 };
 	uint64_t offset = OFFSET;
+	hlog_step("disk: [%s] read security sector", disk->name);
 	memset(sector, 0, 4096);
 	const NTSTATUS status = IoSynchronousFsdRequest(IRP_MJ_READ, disk->object, sector, 4096, &offset);
 	if (!NT_SUCCESS(status)) {
-		xsdk_log_write("disk: security sector read failed 0x%08X", (unsigned)status);
+		HLOG_E("disk: security sector read failed 0x%08X", (unsigned)status);
 		return;
 	}
 	if (memcmp(sector, "Josh", 4) != 0) {
-		xsdk_log_write("disk: security sector has no Josh magic");
+		HLOG_E("disk: security sector has no Josh magic");
 		return;
 	}
-	xsdk_log_write("disk: security sector: %.40s / fw %.8s", (const char *)sector + MODEL,
+	HLOG_I("disk: security sector: %.40s / fw %.8s", (const char *)sector + MODEL,
 		(const char *)sector + FIRMWARE);
 }
 
@@ -742,12 +747,13 @@ static const char *const WHOLE_DISK = "\\Device\\Harddisk0\\Partition0";
 static bool try_handle(DiskInfo *info)
 {
 	HANDLE handle = 0;
+	hlog_step("disk: open %s", WHOLE_DISK);
 	// The pass-through IOCTL asks for read and write access; only read commands are ever sent.
 	NTSTATUS status = open_disk(WHOLE_DISK, (uint32_t)GENERIC_READ | (uint32_t)GENERIC_WRITE, &handle);
-	xsdk_log_write("disk: open %s (read+write): 0x%08X", WHOLE_DISK, (unsigned)status);
+	HLOG_T("disk: open %s (read+write): 0x%08X", WHOLE_DISK, (unsigned)status);
 	if (!NT_SUCCESS(status)) {
 		status = open_disk(WHOLE_DISK, (uint32_t)GENERIC_READ, &handle);
-		xsdk_log_write("disk: open %s (read): 0x%08X", WHOLE_DISK, (unsigned)status);
+		HLOG_T("disk: open %s (read): 0x%08X", WHOLE_DISK, (unsigned)status);
 	}
 	if (!NT_SUCCESS(status)) {
 		snprintf(info->error, sizeof info->error, "No hard drive found (open: 0x%08X)", (unsigned)status);
@@ -766,9 +772,10 @@ static bool try_object(DiskInfo *info)
 	ANSI_STRING name;
 	kx_ansi(&name, WHOLE_DISK);
 	uint32_t object = 0;
+	hlog_step("disk: reference %s", WHOLE_DISK);
 	const NTSTATUS status = ObReferenceObjectByName(&name, 0, IoDeviceObjectType, NULL, &object);
 	if (!NT_SUCCESS(status) || !object) {
-		xsdk_log_write("disk: object reference failed 0x%08X", (unsigned)status);
+		HLOG_E("disk: object reference failed 0x%08X", (unsigned)status);
 		return false;
 	}
 	const DISK disk = { 0, object, "object" };
@@ -806,6 +813,6 @@ void disk_read(DiskInfo *info)
 	MmFreePhysicalMemory(0, sector);
 	sector = NULL;
 	grade_disk(info);
-	xsdk_log_write("disk: health %s (%s)%s%s", grade_name(info->grade), info->grade_reason, info->error[0] ? "; " : "",
+	HLOG_I("disk: health %s (%s)%s%s", grade_name(info->grade), info->grade_reason, info->error[0] ? "; " : "",
 		info->error);
 }

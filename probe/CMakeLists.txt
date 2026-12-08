@@ -3,7 +3,22 @@
 cmake_minimum_required(VERSION 3.25)
 project(360Health C)
 
-add_executable(360Health main.c kx.c system.c smc.c disk.c devices.c report.c ui.c)
+# A debug build always keeps 360Health.log, with hex dumps (serial and WWN still blanked); a release build keeps it
+# only when debug.txt is beside the .xex, without dumps (probe/hlog.h, docs/logging-design.md).
+option(HEALTH_DEBUG_LOG "Always log, hex dumps included" OFF)
+
+add_executable(360Health main.c hlog.c kx.c system.c smc.c disk.c devices.c report.c ui.c)
 set_target_properties(360Health PROPERTIES C_STANDARD 17 C_EXTENSIONS ON)
 target_compile_options(360Health PRIVATE -Wall -Wextra -Werror)
+if(HEALTH_DEBUG_LOG)
+	target_compile_definitions(360Health PRIVATE HEALTH_DEBUG_LOG)
+endif()
+
+# The xsdk commit, for the log's first line.
+execute_process(COMMAND git -C "${XSDK_ROOT}" rev-parse --short=12 HEAD OUTPUT_VARIABLE xsdk_commit
+	OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+if(xsdk_commit)
+	target_compile_definitions(360Health PRIVATE XSDK_COMMIT="${xsdk_commit}")
+endif()
+
 xsdk_add_xex(360Health NAME "360Health" VERSION 0.5.0.0)

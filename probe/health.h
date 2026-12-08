@@ -197,6 +197,7 @@ typedef struct {
 	int smart_scroll; // first SMART row shown
 	char status[128]; // the last export's outcome, shown until status_until_ms
 	bool status_ok;
+	bool status_caution; // amber: a notice, neither a success nor a failure
 	uint64_t status_until_ms;
 	uint64_t started_ms;
 } UiState;

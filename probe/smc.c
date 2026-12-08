@@ -6,7 +6,7 @@
 
 #include "health.h"
 #include "kx.h"
-#include "xsdk/log.h"
+#include "hlog.h"
 
 // Queries only. 0x8x and 0x9x set power, LEDs, fans and the tray, and are never sent.
 static const uint8_t READ_COMMANDS[] = { 0x01, 0x04, 0x07, 0x0A, 0x0F, 0x12, 0x16, 0x17 };
@@ -67,16 +67,18 @@ const char *tray_name(uint8_t tray)
 void smc_read_system(SystemInfo *info)
 {
 	if (!kx.hal_send_smc_message) {
-		xsdk_log_write("smc: HalSendSMCMessage not found");
+		HLOG_E("smc: HalSendSMCMessage not found");
 		return;
 	}
 	uint8_t reply[16];
-	for (size_t i = 0; i < sizeof READ_COMMANDS; i++) {
+	for (size_t i = 0; hlog_dumps() && i < sizeof READ_COMMANDS; i++) {
+		hlog_step("smc: command %02X", READ_COMMANDS[i]);
 		if (!smc_query(READ_COMMANDS[i], reply))
 			continue;
-		xsdk_log_write("smc: command 0x%02X:", READ_COMMANDS[i]);
-		kx_log_hex(reply, sizeof reply);
+		HLOG_D("smc: command 0x%02X:", READ_COMMANDS[i]);
+		hlog_hex(reply, sizeof reply);
 	}
+	hlog_step("smc: read system state");
 	info->smc_known = true;
 	if (smc_query(0x12, reply)) {
 		info->smc_major = reply[2];
@@ -90,7 +92,7 @@ void smc_read_system(SystemInfo *info)
 		info->av_pack = reply[1];
 	if (smc_query(0x17, reply))
 		info->vertical = reply[1] & 1;
-	xsdk_log_write("smc: version %u.%u, power-on reason 0x%02X, tray %s, AV pack 0x%02X (%s), %s", info->smc_major,
+	HLOG_I("smc: version %u.%u, power-on reason 0x%02X, tray %s, AV pack 0x%02X (%s), %s", info->smc_major,
 		info->smc_minor, info->power_on_reason, tray_name(info->tray), info->av_pack, av_pack_name(info->av_pack),
 		info->vertical ? "vertical" : "horizontal");
 }
@@ -102,7 +104,7 @@ bool smc_poll_live(SystemInfo *info)
 	if (smc_query(0x0A, reply)) {
 		const uint8_t tray = (uint8_t)((reply[1] & 0x0F) % 5);
 		if (tray != info->tray) {
-			xsdk_log_write("smc: tray %s -> %s", tray_name(info->tray), tray_name(tray));
+			HLOG_I("smc: tray %s -> %s", tray_name(info->tray), tray_name(tray));
 			info->tray = tray;
 			changed = true;
 		}
@@ -110,7 +112,7 @@ bool smc_poll_live(SystemInfo *info)
 	if (smc_query(0x17, reply)) {
 		const bool vertical = reply[1] & 1;
 		if (vertical != info->vertical) {
-			xsdk_log_write("smc: orientation now %s", vertical ? "vertical" : "horizontal");
+			HLOG_I("smc: orientation now %s", vertical ? "vertical" : "horizontal");
 			info->vertical = vertical;
 			changed = true;
 		}
@@ -121,7 +123,7 @@ bool smc_poll_live(SystemInfo *info)
 void smc_log_stats(void)
 {
 	if (smc_calls)
-		xsdk_log_write("smc: %lu queries, %lu us on average, longest %lu us", (unsigned long)smc_calls,
+		HLOG_I("smc: %lu queries, %lu us on average, longest %lu us", (unsigned long)smc_calls,
 			(unsigned long)(smc_total_us / smc_calls), (unsigned long)smc_longest_us);
 }
 
@@ -145,7 +147,7 @@ bool thermals_sample(Thermals *thermals)
 		// An answer of zeros, or one out of any range a working sensor gives, is not a reading.
 		if (celsius[s] <= 0.0f || celsius[s] > 150.0f) {
 			if (thermals->failures++ < 5)
-				xsdk_log_write("smc: implausible temperature %d: %.2f", s, (double)celsius[s]);
+				HLOG_E("smc: implausible temperature %d: %.2f", s, (double)celsius[s]);
 			return false;
 		}
 	}
@@ -159,7 +161,7 @@ bool thermals_sample(Thermals *thermals)
 		thermals->history[s][slot] = celsius[s];
 	}
 	if (!thermals->known)
-		xsdk_log_write("smc: temps CPU %.1f, GPU %.1f, EDRAM %.1f, board %.1f C", (double)celsius[0],
+		HLOG_I("smc: temps CPU %.1f, GPU %.1f, EDRAM %.1f, board %.1f C", (double)celsius[0],
 			(double)celsius[1], (double)celsius[2], (double)celsius[3]);
 	thermals->known = true;
 	thermals->samples++;

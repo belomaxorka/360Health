@@ -226,7 +226,7 @@ static void draw_footer(const UiState *ui, uint64_t now_ms)
 	const int32_t y = frame.compact ? row_y(COMPACT_FOOTER_ROW + 1) : (int32_t)FOOTER_Y + 16;
 	rule(rule_y);
 	const bool status = ui->status[0] && now_ms < ui->status_until_ms;
-	const uint32_t status_argb = ui->status_ok ? GOOD_ARGB : BAD_ARGB;
+	const uint32_t status_argb = ui->status_caution ? CAUTION_ARGB : ui->status_ok ? GOOD_ARGB : BAD_ARGB;
 	const bool scrolls = ui->tab == ui_scroll_tab(ui);
 	if (frame.compact) {
 		// No room for both: the status shows in place of the hints while it lasts.
@@ -237,10 +237,15 @@ static void draw_footer(const UiState *ui, uint64_t now_ms)
 				scrolls ? "LB/RB Tab  ↑↓ Scroll  X Report  B Exit" : "LB/RB Tab  X Save report  B Exit");
 		return;
 	}
-	xsdk_text_draw(MARGIN, y, 1, LABEL_ARGB,
-		scrolls ? "LB/RB Tab    ↑↓ Scroll    X Save report    B Exit" : "LB/RB Tab    X Save report    B Exit");
+	const char *const hints =
+		scrolls ? "LB/RB Tab    ↑↓ Scroll    X Save report    B Exit" : "LB/RB Tab    X Save report    B Exit";
+	const int32_t status_x = status ? frame.right - (int32_t)text_width(ui->status, 1) : frame.right;
+	// A status that would run into the hints (narrow 4:3 frames, long messages) shows in their place while it lasts.
+	const int32_t left = MARGIN;
+	if (!status || left + (int32_t)text_width(hints, 1) + 2 * (int32_t)CELL_W <= status_x)
+		xsdk_text_draw(left, y, 1, LABEL_ARGB, hints);
 	if (status)
-		xsdk_text_draw((int32_t)(frame.right - (int32_t)text_width(ui->status, 1)), y, 1, status_argb, ui->status);
+		xsdk_text_draw(status_x < left ? left : status_x, y, 1, status_argb, ui->status);
 }
 
 // ---- HDD ----

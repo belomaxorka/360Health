@@ -39,6 +39,7 @@ xboxkrnl*.exe
 
 # CMake build trees
 build/
+build-debug/
 
 # Probe logs from consoles (hold drive serial numbers)
 logs/

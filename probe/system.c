@@ -2,7 +2,7 @@
 
 #include "health.h"
 #include "kx.h"
-#include "xsdk/log.h"
+#include "hlog.h"
 
 const char *grade_name(Grade grade)
 {
@@ -29,7 +29,7 @@ void system_read(SystemInfo *info)
 		info->kernel_minor = kx.krnl_version->minor;
 		info->kernel_build = kx.krnl_version->build;
 		info->kernel_qfe = kx.krnl_version->qfe;
-		xsdk_log_write("system: kernel 2.0.%u.%u (major %u, minor %u)", info->kernel_build, info->kernel_qfe,
+		HLOG_I("system: kernel 2.0.%u.%u (major %u, minor %u)", info->kernel_build, info->kernel_qfe,
 			info->kernel_major, info->kernel_minor);
 	}
 	if (kx.hardware_info) {
@@ -37,9 +37,9 @@ void system_read(SystemInfo *info)
 		info->hardware_flags = kx.hardware_info->flags;
 		info->cpus = kx.hardware_info->number_of_processors;
 		info->pci_bridge_revision = kx.hardware_info->pci_bridge_revision_id;
-		xsdk_log_write("system: hardware flags 0x%08X, CPUs %u, PCI bridge rev 0x%02X", (unsigned)info->hardware_flags,
+		HLOG_I("system: hardware flags 0x%08X, CPUs %u, PCI bridge rev 0x%02X", (unsigned)info->hardware_flags,
 			info->cpus, info->pci_bridge_revision);
-		kx_log_hex(kx.hardware_info, sizeof *kx.hardware_info);
+		hlog_hex(kx.hardware_info, sizeof *kx.hardware_info);
 	}
 	smc_read_system(info);
 }

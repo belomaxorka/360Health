@@ -8,7 +8,8 @@ on:
   workflow_dispatch:
 
 env:
-  # The xsdk commit 360Health builds against. Bump it deliberately: a new commit rebuilds the toolchain cache.
+  # The xsdk commit 360Health builds against. Bump it deliberately; the toolchain is rebuilt (~25 min) only when the
+  # new commit changes xsdk/tools/toolchain, which the cache key hashes.
   XSDK_REPO: xenosworks/xsdk
   XSDK_REF: 9e6de98f6b5d737bce0fecd2864edae94bdd2637
 
@@ -58,6 +59,17 @@ jobs:
           cmake --build probe/build
           ls -l probe/build/360Health.xex
 
+      # The same title, always logging with hex dumps: for bug reports that need more than debug.txt gives.
+      - name: Build 360Health (debug log)
+        run: |
+          cmake -S probe -B probe/build-debug -G Ninja \
+            -DCMAKE_TOOLCHAIN_FILE="$GITHUB_WORKSPACE/xsdk/cmake/xsdk.cmake" \
+            -DXSDK_TOOLCHAIN="$GITHUB_WORKSPACE/xsdk-gcc" -DCMAKE_BUILD_TYPE=RelWithDebInfo -DHEALTH_DEBUG_LOG=ON
+          cmake --build probe/build-debug
+          mkdir -p probe/dist
+          cp probe/build/360Health.xex probe/dist/360Health.xex
+          cp probe/build-debug/360Health.xex probe/dist/360Health-debug.xex
+
       - name: Check the version matches the tag
         if: startsWith(github.ref, 'refs/tags/v')
         run: |
@@ -67,7 +79,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: 360Health-xex
-          path: probe/build/360Health.xex
+          path: probe/dist/*.xex
           if-no-files-found: error
 
   release:
@@ -105,5 +117,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           version="${GITHUB_REF_NAME#v}"
-          gh release create "$GITHUB_REF_NAME" "360Health-$version.zip" dist/360Health.xex \
+          gh release create "$GITHUB_REF_NAME" "360Health-$version.zip" dist/360Health.xex dist/360Health-debug.xex \
             --title "360Health $version" --notes-file notes.md --prerelease --verify-tag

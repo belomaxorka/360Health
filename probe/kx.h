@@ -54,13 +54,10 @@ typedef struct {
 
 extern KX kx;
 
-// Resolves every export, logging each address; false if xboxkrnl.exe can't be found.
+// Resolves every export (addresses in debug logs); false if xboxkrnl.exe can't be found.
 bool kx_resolve(void);
 
 // Fills an ANSI_STRING over a C string.
 void kx_ansi(ANSI_STRING *string, const char *text);
-
-// Writes length bytes to the log as a hex dump.
-void kx_log_hex(const void *data, size_t length);
 
 #endif

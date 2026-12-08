@@ -262,3 +262,26 @@ not from memory:
 layout everywhere. On an interlaced one (composite, component 480i/1080i, PAL 576i) it takes the kernel's mode, whose
 size only a log shows: 640x480 on NTSC composite. Tested: HDMI 1080p widescreen, HDMI 1024x768 4:3, NTSC composite
 480i. Untested: PAL 576i, component 1080i.
+
+### Run 9 — 2026-12-09, consoles A (RGH) and B (DevGL), logging split (docs/logging-design.md)
+
+Release (`360Health.xex`) and debug (`360Health-debug.xex`, `-DHEALTH_DEBUG_LOG=ON`) builds of 0.5.0 + Unreleased,
+xsdk `9e6de98f6b5d`. A fake hang trail (`360Health.step` naming `disk: [handle] ATA B0/D5 log 04, 8 pages (fake,
+test)`) was put beside the .xex before the first launch on each console.
+
+| Launch | A (RGH, HDD) | B (DevGL, SSD) |
+|---|---|---|
+| Release, no `debug.txt`, fake trail | amber notice; report `[Diagnostics]` names the fake step, `Diagnostic log: off`; after exit **no `360Health.log` and no `360Health.step`** (the old log too: xsdk truncated it, 360Health deleted it) | same |
+| Release + `debug.txt` | 73 lines, 3.7 KB, 0 hex lines, 13 steps, `exit: status 0` | 73 lines, 3.9 KB, 0 hex lines, 15 steps, `exit: status 0` |
+| Debug build | 233 lines, 12 KB, 137 hex lines, 21 steps, `exit: status 0` | 497 lines, 27 KB, 393 hex lines, 23 steps, `exit: status 0` |
+
+- `xsdk_log_close()` then `unlink(xsdk_log_path())` at the top of `main` removes `game:\360Health.log` on the
+  console (Xenia would ignore the delete).
+- IDENTIFY dumps show words 10-19 and 108-111 as `2A`; the drives' full serials (checked against older logs) appear in
+  none of the four new logs.
+- **The pass-through returns the ATA status and error registers** in the command and features registers: status
+  `58h` (DRDY, DSC, DRQ) after IDENTIFY, SMART READ DATA / THRESHOLDS and READ LOG, `50h` after RETURN STATUS (no
+  data phase), error `00h`, on both drives.
+- The first notice ("Last run stopped at: <step>", red) ran into the button hints at 1080p; the owner read it as an
+  error. Now it is amber and short ("Previous run did not finish. X saves a report with details."), the step goes to
+  the report, and any status that would overlap the hints replaces them while it shows.
