@@ -5,6 +5,10 @@ and versions follow [Semantic Versioning](https://semver.org/) (0.x: research, a
 
 ## [Unreleased]
 
+### Changed
+- CI uses the Node.js 24 releases of its actions (`checkout@v7`, `cache@v6`, `upload-artifact@v7`,
+  `download-artifact@v8`); Node.js 20 is deprecated on GitHub Actions.
+
 ## [0.4.1] - 2026-12-08
 
 Tested on DevGL (console B, Samsung 870 EVO SSD, composite cable).

@@ -113,6 +113,7 @@ Step 2 starts only after step 1 gives a clean log (no hang, IDENTIFY matches the
 | 2026-12-08 | A: RGH, stock 500 GB | 2.0.17559.0 | **ATA pass-through works.** See run 1 below |
 | 2026-12-08 | A: RGH, stock 500 GB | 2.0.17559.0 | 360Health 0.4.0 UI, live temps and report export work. Run 3 |
 | 2026-12-08 | B: DevGL, Samsung 870 EVO SSD | 2.0.17559.0 | Same ATA path works on DevGL and an SSD; composite gives 640x480. Runs 4-5 |
+| 2026-12-08 | A: RGH, stock 500 GB | 2.0.17559.0 | 4:3 over HDMI (1024x768): letterboxed, full layout. Run 6 |
 
 ### Run 1 — 2026-12-08, console A (RGH, probe 0.2.0)
 
@@ -187,7 +188,17 @@ Step 2 starts only after step 1 gives a clean log (no hang, IDENTIFY matches the
 - `ui: 640x480, compact layout`: everything inside the screen on the composite TV, four tabs, the SMART tab scrolls,
   the report saves; the owner saw no problem. 197 SMC queries, 209 us on average, longest 276 us; clean exit.
 
+### Run 6 — 2026-12-08, console A (RGH, 360Health 0.4.1, 4:3 display)
+
+- Dashboard display set to **1024x768, Normal (4:3), HDMI**. xsdk logs `1280x720 scaled to the 1024x768 output`,
+  `xsdk_present letterboxes its frames, as the screen is 4:3` and `the line counter reached 960`: the 1280x960 front
+  buffer with the frame in the middle. `ui: 1280x720, full layout`.
+- On screen: black bars above and below, the picture centred, nothing cut off or squashed; the owner saw no problem
+  (Aurora's own UI is letterboxed the same way). Report saved, 104 temperature samples, none failed; 323 SMC
+  queries, 248 us on average, longest 458 us; clean exit (`exit: status 0`).
+
 **Display modes (xsdk `src/display.c`).** On a progressive output (HDMI, VGA, component 480p/720p/1080p) xsdk draws
-1280x720 and the display scaler fills the output, letterboxed on a 4:3 screen: the full layout everywhere. On an
-interlaced one (composite, component 480i/1080i, PAL 576i) it takes the kernel's mode, whose size only a log shows:
-640x480 on NTSC composite. Untested: 4:3 letterbox, PAL 576i, component 1080i.
+1280x720 and the display scaler fills the output, letterboxed on a 4:3 screen (run 6: 1024x768 over HDMI): the full
+layout everywhere. On an interlaced one (composite, component 480i/1080i, PAL 576i) it takes the kernel's mode, whose
+size only a log shows: 640x480 on NTSC composite. Tested: HDMI 1080p widescreen, HDMI 1024x768 4:3, NTSC composite
+480i. Untested: PAL 576i, component 1080i.

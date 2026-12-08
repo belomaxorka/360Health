@@ -63,7 +63,7 @@ Tested on something not listed? Please open a [probe report](../../issues/new?te
    - **System**: kernel, SMC version, power-on reason, tray, AV cable, orientation.
 
    On an SD output (composite, 640x480) the screen keeps to the TV's safe area and the SMART table gets its own
-   **SMART** tab.
+   **SMART** tab. On a 4:3 screen (e.g. 1024x768 over HDMI) the picture is letterboxed.
 
    | Button | Action |
    |---|---|

@@ -24,10 +24,10 @@ jobs:
           apt-get install -y --no-install-recommends build-essential bison flex texinfo libgmp-dev libmpfr-dev \
             libmpc-dev curl ca-certificates xz-utils patch python3 cmake ninja-build git zstd
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Check out xsdk
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: ${{ env.XSDK_REPO }}
           ref: ${{ env.XSDK_REF }}
@@ -35,7 +35,7 @@ jobs:
 
       - name: Restore toolchain
         id: toolchain
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: xsdk-gcc
           key: xsdk-gcc-${{ runner.os }}-trixie-${{ hashFiles('xsdk/tools/toolchain/**') }}
@@ -64,7 +64,7 @@ jobs:
           version=$(sed -n 's/^#define PROBE_VERSION "\(.*\)"/\1/p' probe/main.c)
           test "v$version" = "$GITHUB_REF_NAME" || { echo "tag $GITHUB_REF_NAME, probe/main.c says $version"; exit 1; }
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: 360Health-xex
           path: probe/build/360Health.xex
@@ -77,9 +77,9 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: 360Health-xex
           path: dist
