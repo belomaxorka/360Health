@@ -118,7 +118,7 @@ Changes are listed in the [CHANGELOG](CHANGELOG.md).
 - [jogolden/testdev](https://github.com/jogolden/testdev) — kernel export prototypes
 - [Xenia](https://github.com/xenia-project/xenia) — kernel export ordinals
 
-360Health was inspired by *PS3 Health*.
+360Health was inspired by [PS3 Health](https://github.com/lucasdaddiego/ps3-health).
 
 ## License
 

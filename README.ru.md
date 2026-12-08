@@ -117,7 +117,7 @@ cmake -S tests -B tests/build && cmake --build tests/build && ctest --test-dir t
 - [jogolden/testdev](https://github.com/jogolden/testdev) — прототипы экспортов ядра
 - [Xenia](https://github.com/xenia-project/xenia) — ординалы экспортов ядра
 
-Идею 360Health подсказал проект *PS3 Health*.
+Идею 360Health подсказал проект [PS3 Health](https://github.com/lucasdaddiego/ps3-health).
 
 ## Лицензия
 
