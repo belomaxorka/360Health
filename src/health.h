@@ -21,6 +21,23 @@ const char *grade_name(Grade grade);
 // The worse of two grades; unknown counts as nothing known, not as good.
 Grade grade_worst(Grade a, Grade b);
 
+// ---- DVD drive (ATA IDENTIFY PACKET DEVICE, read once) ----
+
+typedef struct {
+	bool identified; // IDENTIFY PACKET DEVICE answered with ATAPI data
+	const char *path; // "handle" or "object": how the drive was reached
+	// As the drive gives them, trimmed; never its serial.
+	char model[41], firmware[9];
+	uint8_t device_type; // IDENTIFY PACKET word 0, bits 12-8: 05h for CD/DVD
+	char error[96];
+} DvdInfo;
+
+// Reads the drive on a worker thread and waits for it a bounded time, so a drive that never answers can't hang the
+// app (dvd.c).
+void dvd_read(DvdInfo *info);
+// "Lite-On DG-16D5S" for a drive the app knows, else the model as the drive gave it; "-" if none.
+void dvd_model_text(const DvdInfo *dvd, char *out, size_t out_bytes);
+
 // ---- System (kernel exports and SMC queries, read once) ----
 
 typedef struct {
@@ -35,6 +52,7 @@ typedef struct {
 	uint8_t tray; // 0 open, 1 unknown, 2 closed, 3 opening, 4 closing
 	uint8_t av_pack;
 	bool vertical;
+	DvdInfo dvd; // read after the rest, by dvd_read
 } SystemInfo;
 
 void system_read(SystemInfo *info);

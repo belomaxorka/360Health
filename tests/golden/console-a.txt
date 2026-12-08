@@ -58,6 +58,12 @@ Tray:              closed
 AV pack:           0x1F (HDMI)
 Orientation:       vertical
 
+[DVD drive]
+Model:             Lite-On DG-16D5S
+Drive says:        "PLDS    DG-16D5S" (type 0x05, via handle)
+Firmware:          1175
+Custom firmware:   not detectable with read-only commands (by design)
+
 [Diagnostics]
 Last run:          exited normally (or no trail)
 Diagnostic log:    off (put debug.txt beside the .xex to keep 360Health.log)

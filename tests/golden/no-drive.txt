@@ -12,6 +12,11 @@ No temperature readings from the SMC.
 Kernel:            unknown
 SMC:               not available
 
+[DVD drive]
+Model:             not read
+Error:             The DVD drive did not answer in 12 s
+Custom firmware:   not detectable with read-only commands (by design)
+
 [Diagnostics]
 Last run:          exited normally (or no trail)
 Diagnostic log:    off (put debug.txt beside the .xex to keep 360Health.log)

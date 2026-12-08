@@ -30,6 +30,9 @@ with live temperatures. It never writes anything to the drive.
 - **Thermals.** CPU, GPU, EDRAM and board temperatures, refreshed every second, with the session's min / max, a
   one-minute graph and a grade for each sensor.
 - **System.** Motherboard (Xenon to Winchester), kernel and SMC versions, power-on reason, tray state, AV cable and console orientation.
+- **DVD drive.** Model and firmware revision as the drive reports them (e.g. Lite-On DG-16D5S, 1175). Custom drive
+  firmware (iXtreme, LT+) is not detected: it reports itself as stock, and nothing read-only tells them
+  apart.
 - **Report export.** One button saves a plain-text report beside the app, with the drive serial masked, ready to
   attach to a forum post or an issue.
 - **SD and HD output.** HDMI and VGA at 720p / 1080p, 4:3 screens letterboxed, and a compact layout for composite
@@ -77,7 +80,8 @@ Running it on another setup (JTAG, an older dashboard, another drive or output)?
 (`IDENTIFY DEVICE`, `SMART READ DATA`, `SMART READ THRESHOLDS`, `SMART RETURN STATUS`, and `SMART READ LOG` for the
 log directory and the Device Statistics log only); anything else is rejected before it reaches the kernel, and the
 host tests check every possible command against that list. SMC access is limited to read commands the same way. The
-drive's security sector is never touched.
+drive's security sector is never touched. The DVD drive gets one command, ATA `IDENTIFY PACKET DEVICE`, and
+nothing else: no SCSI, vendor, unlock or key commands, and its serial is never shown.
 
 ## Building
 

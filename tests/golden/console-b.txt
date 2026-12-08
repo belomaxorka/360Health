@@ -57,6 +57,10 @@ Tray:              closed
 AV pack:           0x03 (Composite)
 Orientation:       vertical
 
+[DVD drive]
+Model:             not read
+Custom firmware:   not detectable with read-only commands (by design)
+
 [Diagnostics]
 Last run:          exited normally (or no trail)
 Diagnostic log:    off (put debug.txt beside the .xex to keep 360Health.log)

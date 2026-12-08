@@ -8,6 +8,7 @@
 #include "health.h"
 #include "hlog.h"
 #include "host.h"
+#include "dvd_parse.h"
 
 // ---- Building dumps ----
 
@@ -1050,6 +1051,165 @@ static void test_masked_serial(void)
 	CHECK_CONTEXT("%s", "");
 }
 
+// ---- DVD drive ----
+
+static void test_identify_packet(void)
+{
+	CHECK_CONTEXT("IDENTIFY PACKET");
+	static uint8_t data[512];
+	memset(data, 0, sizeof data);
+	put_word(data, 0, 0x8580); // ATAPI, CD/DVD, removable
+	put_string(data, 27, 20, "PLDS DVD-ROM DG-16D5S");
+	put_string(data, 23, 4, "1532");
+	put_string(data, 10, 10, "SERIALNUMBER12345678");
+	DvdInfo dvd = { 0 };
+	CHECK(dvd_read_identify_packet(&dvd, data));
+	dvd.identified = true;
+	CHECK_STR(dvd.model, "PLDS DVD-ROM DG-16D5S");
+	CHECK_STR(dvd.firmware, "1532");
+	CHECK_INT(dvd.device_type, DVD_DEVICE_TYPE_MMC);
+	char shown[64];
+	dvd_model_text(&dvd, shown, sizeof shown);
+	CHECK_STR(shown, "Lite-On DG-16D5S");
+	// The serial goes nowhere.
+	CHECK(!strstr(dvd.model, "SERIAL") && !strstr(dvd.firmware, "SERIAL"));
+
+	// Console A's drive, as it answered (run 19): four spaces inside the model.
+	put_string(data, 27, 20, "PLDS    DG-16D5S");
+	put_string(data, 23, 4, "1175");
+	CHECK(dvd_read_identify_packet(&dvd, data));
+	CHECK_STR(dvd.model, "PLDS    DG-16D5S");
+	dvd_model_text(&dvd, shown, sizeof shown);
+	CHECK_STR(shown, "Lite-On DG-16D5S");
+
+	// Every drive the app names, by its model string: vendor (8) and product (16) as the kernel's drive table and
+	// flashing-tool logs give them, and looser spellings.
+	static const struct {
+		const char *model, *shown;
+	} drives[] = {
+		{ "TSSTcorpDVD-ROM TS-H943A", "Toshiba-Samsung TS-H943" },
+		{ "TSSTcorp DVD-ROM TS-H943A", "Toshiba-Samsung TS-H943" },
+		{ "HL-DT-STDVD-ROM GDR3120L", "Hitachi-LG GDR-3120L" },
+		{ "HL-DT-ST DVD-ROM GDR3120L", "Hitachi-LG GDR-3120L" },
+		{ "PBDS    VAD6038-64930C", "BenQ VAD6038" },
+		{ "PBDS VAD6038", "BenQ VAD6038" },
+		{ "SATA    DVD-ROM", "BenQ VAD6038" },
+		{ "PLDS    DG-16D2S", "Lite-On DG-16D2S" },
+		{ "PLDS    DG-16D4S", "Lite-On DG-16D4S" },
+		{ "PLDS    DG-16D5S", "Lite-On DG-16D5S" },
+		{ "PLDS DG-16D4S", "Lite-On DG-16D4S" },
+		{ "HL-DT-STDVD-ROM DL10N", "Hitachi-LG DL10N" },
+		{ "HL-DT-ST DVD-ROM DL10N", "Hitachi-LG DL10N" },
+		// A generic name that only looks like the first BenQ's stays as it is.
+		{ "SATA DVD-ROM", "SATA DVD-ROM" },
+		{ "Optiarc DVD-ROM", "Optiarc DVD-ROM" },
+	};
+	for (unsigned i = 0; i < sizeof drives / sizeof *drives; i++) {
+		put_string(data, 27, 20, drives[i].model);
+		CHECK(dvd_read_identify_packet(&dvd, data));
+		dvd_model_text(&dvd, shown, sizeof shown);
+		CHECK_STR(shown, drives[i].shown);
+	}
+
+	// An unknown drive shows its model as it gave it.
+	put_string(data, 27, 20, "ACME DVD-9000");
+	CHECK(dvd_read_identify_packet(&dvd, data));
+	dvd_model_text(&dvd, shown, sizeof shown);
+	CHECK_STR(shown, "ACME DVD-9000");
+
+	// Not ATAPI (an ATA device's word 0), no model, or an unprintable model: no answer.
+	put_word(data, 0, 0x0040);
+	CHECK(!dvd_read_identify_packet(&dvd, data));
+	put_word(data, 0, 0x8580);
+	put_string(data, 27, 20, "");
+	CHECK(!dvd_read_identify_packet(&dvd, data));
+	put_string(data, 27, 20, "DVD");
+	data[27 * 2 + 1] = 0x01;
+	CHECK(!dvd_read_identify_packet(&dvd, data));
+	dvd.identified = false;
+	dvd_model_text(&dvd, shown, sizeof shown);
+	CHECK_STR(shown, "-");
+	CHECK_CONTEXT("%s", "");
+}
+
+// Console A's drive as it answered (tests/fixtures/dvd-dg16d5s, serial zeroed), and the hard drives' IDENTIFY blocks,
+// which must never pass for a DVD drive's.
+static void test_dvd_fixture(void)
+{
+	CHECK_CONTEXT("DVD fixture");
+	static uint8_t identify[512];
+	CHECK_INT(hex_load(FIXTURES_DIR "/dvd-dg16d5s/identify_packet.hex", identify, sizeof identify), 512);
+	CHECK_INT(ata_word(identify, 0), 0x85C0); // ATAPI, CD/DVD, removable, DRQ within 50 us
+	DvdInfo dvd = { 0 };
+	CHECK(dvd_read_identify_packet(&dvd, identify));
+	CHECK_STR(dvd.model, "PLDS    DG-16D5S");
+	CHECK_STR(dvd.firmware, "1175");
+	CHECK_INT(dvd.device_type, DVD_DEVICE_TYPE_MMC);
+	CHECK(!dvd.identified && !dvd.path && !dvd.error[0]); // the parser fills in only what the drive said
+	dvd.identified = true;
+	char shown[64];
+	dvd_model_text(&dvd, shown, sizeof shown);
+	CHECK_STR(shown, "Lite-On DG-16D5S");
+	// A short buffer gets a cut, terminated name.
+	char small[8];
+	dvd_model_text(&dvd, small, sizeof small);
+	CHECK_STR(small, "Lite-On");
+
+	static const char *const hard_drives[] = { "hdd-st500lm012", "ssd-870evo" };
+	for (unsigned i = 0; i < sizeof hard_drives / sizeof *hard_drives; i++) {
+		Dumps dumps;
+		fixture_load(hard_drives[i], &dumps);
+		DvdInfo none = { 0 };
+		CHECK(!dvd_read_identify_packet(&none, dumps.identify));
+		CHECK(!none.model[0] && !none.firmware[0] && !none.device_type);
+	}
+}
+
+// Word 0 as ATA8-ACS gives it for IDENTIFY PACKET DEVICE: bits 15:14 10b (ATAPI), 12:8 the device type.
+static void test_identify_packet_word0(void)
+{
+	CHECK_CONTEXT("IDENTIFY PACKET word 0");
+	static uint8_t data[512];
+	memset(data, 0, sizeof data);
+	put_string(data, 27, 20, "PLDS    DG-16D5S");
+	DvdInfo dvd = { 0 };
+	static const struct {
+		uint16_t word0;
+		bool atapi;
+		uint8_t type;
+	} cases[] = {
+		{ 0x85C0, true, 0x05 }, // console A
+		{ 0x8580, true, 0x05 },
+		{ 0x8000, true, 0x00 }, // a direct-access ATAPI device still answers; the type tells
+		{ 0x9F00, true, 0x1F },
+		{ 0x0040, false, 0 }, // ATA (hard drive)
+		{ 0x0000, false, 0 }, // nothing (an all-zero buffer)
+		{ 0x4000, false, 0 }, // bits 15:14 01b, reserved
+		{ 0xC580, false, 0 }, // bits 15:14 11b, reserved
+		{ 0xFFFF, false, 0 }, // a floating bus
+	};
+	for (unsigned i = 0; i < sizeof cases / sizeof *cases; i++) {
+		CHECK_CONTEXT("IDENTIFY PACKET word 0 %04X", cases[i].word0);
+		put_word(data, 0, cases[i].word0);
+		memset(&dvd, 0, sizeof dvd);
+		CHECK(dvd_read_identify_packet(&dvd, data) == cases[i].atapi);
+		CHECK_INT(dvd.device_type, cases[i].type);
+	}
+
+	// No firmware revision is not a reason to drop the model.
+	CHECK_CONTEXT("IDENTIFY PACKET empty firmware");
+	put_word(data, 0, 0x85C0);
+	put_string(data, 23, 4, "");
+	memset(&dvd, 0, sizeof dvd);
+	CHECK(dvd_read_identify_packet(&dvd, data));
+	CHECK_STR(dvd.firmware, "");
+	// Firmware at its longest, eight characters.
+	put_string(data, 23, 4, "ABCDEFGH");
+	CHECK(dvd_read_identify_packet(&dvd, data));
+	CHECK_STR(dvd.firmware, "ABCDEFGH");
+	CHECK_CONTEXT("%s", "");
+}
+
 int main(void)
 {
 	test_hdd_fixture();
@@ -1067,5 +1227,8 @@ int main(void)
 	test_thermals();
 	test_grades();
 	test_masked_serial();
+	test_identify_packet();
+	test_identify_packet_word0();
+	test_dvd_fixture();
 	return check_done("parse");
 }

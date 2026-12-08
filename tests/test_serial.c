@@ -1,6 +1,7 @@
-// No fixture may hold a drive's serial: every IDENTIFY under tests/fixtures has words 10-19 (serial) and 108-111
-// (World Wide Name) zeroed, no '*' blanking left from a log, and a checksum that matches the zeroed block, so it says
-// nothing about the serial. tools/extract_fixtures.py --check searches for the real serials where logs/ exists.
+// No fixture may hold a drive's serial: every IDENTIFY (and a DVD drive's IDENTIFY PACKET) under tests/fixtures has
+// words 10-19 (serial) and 108-111 (World Wide Name) zeroed, no '*' blanking left from a log, and a checksum that
+// matches the zeroed block, so it says nothing about the serial. tools/extract_fixtures.py --check searches for the
+// real serials where logs/ exists.
 #include <dirent.h>
 #include <stdio.h>
 #include <string.h>
@@ -9,10 +10,10 @@
 #include "check.h"
 #include "host.h"
 
-static void check_identify(const char *name)
+static void check_identify(const char *name, const char *file)
 {
 	char path[512];
-	snprintf(path, sizeof path, "%s/%s/identify.hex", FIXTURES_DIR, name);
+	snprintf(path, sizeof path, "%s/%s/%s", FIXTURES_DIR, name, file);
 	uint8_t identify[512];
 	CHECK_CONTEXT("%s", path);
 	CHECK_INT(hex_load(path, identify, sizeof identify), 512);
@@ -45,12 +46,18 @@ int main(void)
 	for (struct dirent *entry; dir && (entry = readdir(dir)) != NULL;) {
 		if (entry->d_name[0] == '.')
 			continue;
-		check_identify(entry->d_name);
+		// A hard drive's folder holds identify.hex, a DVD drive's identify_packet.hex; each holds one.
+		char path[512];
+		snprintf(path, sizeof path, "%s/%s/identify_packet.hex", FIXTURES_DIR, entry->d_name);
+		FILE *packet = fopen(path, "r");
+		if (packet)
+			fclose(packet);
+		check_identify(entry->d_name, packet ? "identify_packet.hex" : "identify.hex");
 		fixtures++;
 	}
 	if (dir)
 		closedir(dir);
 	CHECK_CONTEXT("%s", FIXTURES_DIR);
-	CHECK(fixtures >= 2);
+	CHECK(fixtures >= 3);
 	return check_done("serial");
 }
