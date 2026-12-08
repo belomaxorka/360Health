@@ -33,9 +33,22 @@ security sector is never touched.
 
 ## Requirements
 
-- Xbox 360 able to run unsigned code: RGH, JTAG or DevGL (developed and tested on DevGL).
+- Xbox 360 able to run unsigned code: RGH, JTAG or DevGL.
+- Dashboard 2.0.17559 (the final Metro dashboard). Older dashboards are untested — see below.
 - To build: Visual Studio 2010 + Xbox 360 SDK (XDK). See [docs/BUILDING.md](docs/BUILDING.md).
   The XDK is proprietary and is **not** part of this repository.
+
+## Compatibility
+
+| Hack | Dashboard | HDD | Status |
+|---|---|---|---|
+| RGH | 17559 (Metro) | Stock 500 GB | 🧪 testing first |
+| DevGL (Zero Fuses) | 17559 (Metro) | — | ⏳ after RGH |
+| JTAG | any | any | ❔ untested |
+| any | NXE / Blades (pre-Metro) | any | ❔ untested — kernel internals may differ |
+| any | any | Third-party / USB storage | ❔ untested |
+
+Tested on something not listed? Please open a [probe report](../../issues/new?template=probe-report.md).
 
 ## Usage (probe)
 

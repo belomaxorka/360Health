@@ -78,7 +78,20 @@ Data notes:
 `\Device\Cdrom0`, SCSI `INQUIRY` (`0x12`) via `IOCTL_SCSI_PASS_THROUGH_DIRECT` → vendor / model /
 firmware (identifies Hitachi / Toshiba-Samsung / BenQ / Lite-On).
 
-## 4. Probe results
+## 4. Test plan
+
+Both test consoles run dashboard **2.0.17559** (final Metro). Kernel internals (driver IOCTLs,
+offsets) can differ on older kernels, so NXE (2.0.7xxx–2.0.12xxx) and Blades (2.0.2xxx–2.0.6xxx)
+stay marked **untested** until someone reports a probe log from them.
+
+| # | Console | Hack | HDD | Access | Goal |
+|---|---|---|---|---|---|
+| 1 | Test console A | RGH | Stock Microsoft 500 GB | FTP (Aurora); XBDM not running | First run of `probe`: SMC, devices, ATA path |
+| 2 | Test console B | DevGL (Zero Fuses) | — | XBDM expected | Confirm the same results on a dev kernel, then use it for debugging |
+
+Step 2 starts only after step 1 gives a clean log (no hang, IDENTIFY matches the drive label).
+
+## 5. Probe results
 
 | Date | Console | Kernel | Finding |
 |---|---|---|---|
