@@ -29,7 +29,12 @@ with live temperatures. It never writes anything to the drive.
   approximate). Life used counts towards the grade.
 - **Thermals.** CPU, GPU, EDRAM and board temperatures, refreshed every second, with the session's min / max, a
   one-minute graph and a grade for each sensor.
-- **System.** Motherboard (Xenon to Winchester), kernel and SMC versions, power-on reason, tray state, AV cable and console orientation.
+- **System.** Motherboard (Xenon to Winchester) and its boot flash (NAND or eMMC), kernel and SMC versions, power-on
+  reason, tray state, AV cable and console orientation.
+- **Boot image.** How the console runs unsigned code, named from the bootloader (CB) build as DashLaunch names it:
+  JTAG, Glitch (RGH1), Glitch2 (RGH1.2, RGH2) or Glitch2m (a devkit CB), plus RGH3, which DashLaunch doesn't know
+  (its CB_B is RGH3's own loader), with the CB build itself; and the DashLaunch version, if it is loaded. RGH1.2 and
+  RGH2 can't be told apart this way: they differ in the glitch chip and the SMC image, not in the CB.
 - **DVD drive.** Model and firmware revision as the drive reports them (e.g. Lite-On DG-16D5S, 1175). Custom drive
   firmware (iXtreme, LT+) is not detected: it reports itself as stock, and nothing read-only tells them
   apart.
@@ -81,7 +86,9 @@ Running it on another setup (JTAG, an older dashboard, another drive or output)?
 log directory and the Device Statistics log only); anything else is rejected before it reaches the kernel, and the
 host tests check every possible command against that list. SMC access is limited to read commands the same way. The
 drive's security sector is never touched. The DVD drive gets one command, ATA `IDENTIFY PACKET DEVICE`, and
-nothing else: no SCSI, vendor, unlock or key commands, and its serial is never shown.
+nothing else: no SCSI, vendor, unlock or key commands, and its serial is never shown. The boot flash is opened for
+reading only, and only three plain headers are read from it, each through its own list: the flash header and the two
+16-byte bootloader headers. Never the keyvault, the SMC image or any key; no hypervisor call.
 
 ## Building
 

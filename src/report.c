@@ -4,6 +4,7 @@
 #include <string.h>
 #include <time.h>
 
+#include "flash_parse.h"
 #include "health.h"
 #include "hlog.h"
 
@@ -29,7 +30,28 @@ static void write_system(FILE *file, const SystemInfo *system)
 		fprintf(file, "Motherboard:       %s\n", board_name(system->hardware_flags));
 		fprintf(file, "Hardware flags:    0x%08X (%u CPU threads, PCI bridge rev 0x%02X)\n",
 			(unsigned)system->hardware_flags, system->cpus, system->pci_bridge_revision);
+		fprintf(file, "Boot flash:        %s\n", flash_storage_name(system->hardware_flags));
 	}
+	const FlashInfo *flash = &system->flash;
+	if (flash->read) {
+		fprintf(file, "Boot image:        %s\n", boot_type_name(flash->type));
+		fprintf(file, "Bootloader:        CB %u", flash->cb_build);
+		if (flash->cbb_build)
+			fprintf(file, " + CB_B %u", flash->cbb_build);
+		fprintf(file, " (flags 0x%04X, built for %s)\n", flash->cb_flags, flash_cb_board(flash->cb_build));
+	} else {
+		fprintf(file, "Boot image:        not read\n");
+	}
+	if (flash->error[0])
+		fprintf(file, "Flash error:       %s\n", flash->error);
+	const DashLaunchInfo *dashlaunch = &system->dashlaunch;
+	if (dashlaunch->loaded) {
+		fprintf(file, "DashLaunch:        %u.%02u (", dashlaunch->major, dashlaunch->minor);
+		if (dashlaunch->svn)
+			fprintf(file, "build %u, ", dashlaunch->svn);
+		fprintf(file, "patches for kernel %u)\n", dashlaunch->target_kernel);
+	} else
+		fprintf(file, "DashLaunch:        not loaded\n");
 	if (system->smc_known) {
 		fprintf(file, "SMC version:       %u.%u\n", system->smc_major, system->smc_minor);
 		fprintf(file, "Power-on reason:   0x%02X\n", system->power_on_reason);

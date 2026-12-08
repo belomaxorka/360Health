@@ -10,6 +10,16 @@ Diagnostic logging split from user output, tested on consoles A and B; the repos
 ### Added
 - Motherboard on the System tab and in the report (Xenon, Zephyr, Falcon, Jasper, Trinity, Corona, Winchester),
   decoded from the board type the kernel keeps in `XboxHardwareInfo->Flags` bits 31..28; nothing new is read.
+- Boot image on the System tab and in the report: JTAG, Glitch (RGH1), Glitch2 (RGH1.2/2) or Glitch2m (devkit
+  CB), named from the CB bootloader's build as DashLaunch's installer names it, with the CB (and CB_B) build; and
+  RGH3, which DashLaunch's table doesn't know, by its CB_B (build 15432, RGH3's own loader; seen on console A). Read
+  from `\Device\Flash`, opened for reading only: the 0x80-byte flash header and the 16-byte CB_A and CB_B headers,
+  nothing else; every read passes its own list (`src/flash_parse.c`), which keeps out the keyvault and the SMC image
+  whatever the header says, spelled out again in the host tests. No hypervisor call, no key, no serial.
+- DashLaunch version on the System tab and in the report, from the block its resident `launch.xex` exports
+  (ordinal 1), if it is loaded.
+- Boot flash type beside the motherboard: eMMC (Corona 4 GB) or NAND, from `XboxHardwareInfo->Flags` bit 17.
+- The compact (640x480) System tab drops CPU threads and PCI bridge revision to make room; the report keeps them.
 - DVD drive on the System tab and in the report (**[DVD drive]**): model and firmware revision, from one read-only
   command, ATA `IDENTIFY PACKET DEVICE`, sent through `IOCTL_IDE_PASS_THROUGH` on `\Device\CdRom0`; the drive's
   serial is never kept. The command has its own read-only list (`src/dvd_parse.c`), spelled out again in the host

@@ -1,6 +1,6 @@
-// The read-only promise: every ATA command x feature x log address (256^3), every SMC command and every ATA command for
-// the DVD drive against the set 360Health may send, written out here on its own so that widening src/ata_parse.c,
-// src/dvd_parse.c or src/smc_parse.c fails.
+// The read-only promise: every ATA command x feature x log address (256^3), every SMC command, every ATA command for
+// the DVD drive and every boot flash read against the set 360Health may make, written out here on its own so that
+// widening src/ata_parse.c, src/dvd_parse.c, src/flash_parse.c or src/smc_parse.c fails.
 #include <stdbool.h>
 #include <stdint.h>
 
@@ -8,6 +8,7 @@
 #include "check.h"
 #include "health.h"
 #include "dvd_parse.h"
+#include "flash_parse.h"
 
 // What may go to the drive, from the console runs and CLAUDE.md: IDENTIFY DEVICE (ECh); SMART (B0h) READ DATA (D0h),
 // READ THRESHOLDS (D1h) and RETURN STATUS (DAh); SMART READ LOG (D5h) for the log directory (00h) and Device
@@ -119,10 +120,57 @@ static void test_dvd(void)
 	CHECK_REPORT(!dvd_allowed(0xEC), "IDENTIFY DEVICE is allowed on the DVD drive");
 }
 
+// The boot flash: the 0x80-byte header at 0, then the 16-byte headers of the CB_A and the CB_B, nothing else. Never a
+// byte of the keyvault (0x4000-0x7FFF on every retail flash, or where the header puts it) or of the SMC image.
+static void test_flash(void)
+{
+	// A retail NAND's layout: SMC 0x1000-0x3FFF, keyvault 0x4000-0x7FFF, CB_A at 0x8000, CB_B after it.
+	const FlashLayout layout = { .cb_offset = 0x8000, .cbb_offset = 0x9D20, .kv_offset = 0x4000, .kv_bytes = 0x4000,
+		.smc_offset = 0x1000, .smc_bytes = 0x3000 };
+	static const uint32_t sizes[] = { 0, 1, 8, 0x10, 0x11, 0x20, 0x80, 0x81, 0x200, 0x4000 };
+	unsigned long allowed = 0;
+	for (uint32_t offset = 0; offset < 0x20000; offset++)
+		for (unsigned i = 0; i < sizeof sizes / sizeof *sizes; i++) {
+			const uint32_t bytes = sizes[i];
+			const bool want = (offset == 0 && bytes == 0x80) ||
+				(bytes == 0x10 && (offset == 0x8000 || offset == 0x9D20));
+			const bool got = flash_read_allowed(&layout, offset, bytes);
+			allowed += got;
+			if (got != want)
+				CHECK_REPORT(false, "flash read at 0x%X, %u bytes: allowed %d", (unsigned)offset, (unsigned)bytes,
+					got);
+			// Before the header is read, only the header.
+			CHECK_REPORT(flash_read_allowed(NULL, offset, bytes) == (offset == 0 && bytes == 0x80),
+				"flash read at 0x%X, %u bytes allowed with no layout", (unsigned)offset, (unsigned)bytes);
+		}
+	CHECK_INT(allowed, 3);
+
+	// A header that points a CB into the keyvault or the SMC image, or onto the header itself: refused.
+	static const struct {
+		FlashLayout layout;
+		uint32_t offset;
+		const char *what;
+	} never[] = {
+		{ { .cb_offset = 0x4000 }, 0x4000, "a CB at the usual keyvault" },
+		{ { .cb_offset = 0x7FF8 }, 0x7FF8, "a CB ending in the usual keyvault" },
+		{ { .cb_offset = 0x20000, .kv_offset = 0x20000, .kv_bytes = 0x4000 }, 0x20000, "a CB in the header's keyvault" },
+		{ { .cb_offset = 0x20000, .kv_offset = 0x20000 }, 0x20000, "a CB in a keyvault of unknown size" },
+		{ { .cb_offset = 0x2000, .smc_offset = 0x1000, .smc_bytes = 0x3000 }, 0x2000, "a CB in the SMC image" },
+		{ { .cb_offset = 0x40 }, 0x40, "a CB inside the header" },
+		{ { .cb_offset = 0x4000000 }, 0x4000000, "a CB past 64 MB" },
+	};
+	for (unsigned i = 0; i < sizeof never / sizeof *never; i++)
+		CHECK_REPORT(!flash_read_allowed(&never[i].layout, never[i].offset, 0x10), "%s is allowed", never[i].what);
+	// Header reads of any other length, even at 0.
+	CHECK(!flash_read_allowed(&layout, 0, 0x200));
+	CHECK(!flash_read_allowed(&layout, 0, 0x10));
+}
+
 int main(void)
 {
 	test_ata();
 	test_smc();
 	test_dvd();
+	test_flash();
 	return check_done("whitelist");
 }

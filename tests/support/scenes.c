@@ -150,6 +150,12 @@ void scene_build(Scene scene, SystemInfo *system, Thermals *thermals, DiskInfo *
 			abort();
 		system->dvd.identified = dvd_read_identify_packet(&system->dvd, identify);
 		system->dvd.path = "handle";
+		// The flash and DashLaunch as console A gave them (logs/360Health-rgh-flash-1.log): an RGH3 image, known by
+		// its CB_B.
+		system->flash = (FlashInfo){ .read = true, .cb_build = 10918, .cb_flags = 0x0801, .cbb_build = 15432,
+			.type = BOOT_RGH3 };
+		system->dashlaunch = (DashLaunchInfo){ .loaded = true, .major = 3, .minor = 21, .target_kernel = 17559,
+			.svn = 601 };
 		break;
 	}
 	case SCENE_B: {
@@ -177,6 +183,12 @@ void scene_build(Scene scene, SystemInfo *system, Thermals *thermals, DiskInfo *
 		system->dvd.path = "object";
 		snprintf(system->dvd.error, sizeof system->dvd.error, "%s",
 			"IDENTIFY PACKET [handle]: not ATAPI data (ATA status 51); the object way answered");
+		system->flash = (FlashInfo){ .read = true, .cb_build = 65535, .cb_flags = 0xFFFF, .cbb_build = 65535,
+			.type = BOOT_GLITCH2M };
+		snprintf(system->flash.error, sizeof system->flash.error, "%s",
+			"no CB_B at 0x3FFFFF0 (magic FFFF); flash read at 0x3FFFFF0 failed: 0xC0000185, 0 bytes");
+		system->dashlaunch = (DashLaunchInfo){ .loaded = true, .major = 65535, .minor = 65535, .target_kernel = 65535,
+			.svn = 65535 };
 		break;
 	}
 	default:
@@ -187,6 +199,7 @@ void scene_build(Scene scene, SystemInfo *system, Thermals *thermals, DiskInfo *
 			"No hard drive found (open: 0xC0000034); the object way failed too, 0xC0000034, after 2 tries");
 		disk_grade(disk);
 		snprintf(system->dvd.error, sizeof system->dvd.error, "The DVD drive did not answer in 12 s");
+		snprintf(system->flash.error, sizeof system->flash.error, "could not open the flash: 0xC0000034");
 		break;
 	}
 }

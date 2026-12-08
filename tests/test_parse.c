@@ -9,6 +9,7 @@
 #include "hlog.h"
 #include "host.h"
 #include "dvd_parse.h"
+#include "flash_parse.h"
 
 // ---- Building dumps ----
 
@@ -1210,6 +1211,83 @@ static void test_identify_packet_word0(void)
 	CHECK_CONTEXT("%s", "");
 }
 
+// The boot flash: the header's offsets, a CB header, where the CB_B is, and DashLaunch's names for the CB builds.
+static void test_flash(void)
+{
+	CHECK_CONTEXT("flash header");
+	uint8_t header[FLASH_HEADER_BYTES] = { 0xFF, 0x4F, 0x07, 0x60, 0x80, 0x00, 0x00, 0x00, 0x00, 0x00, 0x80, 0x00 };
+	memcpy(header + 0x10, "© 2004-2011 Microsoft Corporation. All rights reserved.", 56);
+	header[0x62] = 0x40; // keyvault 0x4000 bytes
+	header[0x6E] = 0x40; // at 0x4000
+	header[0x7A] = 0x30; // SMC 0x3000 bytes
+	header[0x7E] = 0x10; // at 0x1000
+	FlashLayout layout;
+	CHECK(flash_parse_header(header, &layout));
+	CHECK_INT(layout.cb_offset, 0x8000);
+	CHECK_INT(layout.kv_offset, 0x4000);
+	CHECK_INT(layout.kv_bytes, 0x4000);
+	CHECK_INT(layout.smc_offset, 0x1000);
+	CHECK_INT(layout.smc_bytes, 0x3000);
+	CHECK_INT(layout.cbb_offset, 0);
+	header[1] = 0x4E;
+	CHECK(!flash_parse_header(header, &layout));
+	header[1] = 0x4F;
+	header[10] = 0x00; // CB at 0: inside the header
+	CHECK(!flash_parse_header(header, &layout));
+
+	CHECK_CONTEXT("CB header");
+	// "CB", build 13121, QFE 0, flags 0800h (a CB_B follows), entry 3C0h, size 1D1Ah.
+	static const uint8_t cba[16] = { 0x43, 0x42, 0x33, 0x41, 0x00, 0x00, 0x08, 0x00, 0x00, 0x00, 0x03, 0xC0, 0x00,
+		0x00, 0x1D, 0x1A };
+	FlashBootloader cb;
+	CHECK(flash_parse_bootloader(cba, &cb));
+	CHECK_INT(cb.build, 13121);
+	CHECK_INT(cb.flags, 0x0800);
+	CHECK_INT(cb.size, 0x1D1A);
+	layout = (FlashLayout){ .cb_offset = 0x8000 };
+	flash_note_cb(&layout, &cb);
+	CHECK_INT(layout.cbb_offset, 0x8000 + 0x1D20);
+	cb.flags = 0;
+	flash_note_cb(&layout, &cb);
+	CHECK_INT(layout.cbb_offset, 0);
+	// "SB" passes the same mask as DashLaunch's; anything else, an erased page above all, does not.
+	uint8_t other[16];
+	memcpy(other, cba, sizeof other);
+	other[0] = 0x53;
+	CHECK(flash_parse_bootloader(other, &cb));
+	memset(other, 0xFF, sizeof other);
+	CHECK(!flash_parse_bootloader(other, &cb));
+	memcpy(other, cba, sizeof other);
+	other[12] = 0x10; // size 0x10001D1A: no CB is that big
+	CHECK(!flash_parse_bootloader(other, &cb));
+
+	CHECK_CONTEXT("boot type");
+	CHECK_INT(flash_boot_type(1921, 0, 0), BOOT_JTAG);
+	CHECK_INT(flash_boot_type(6723, 0, 0), BOOT_JTAG);
+	CHECK_INT(flash_boot_type(6752, 0, 0), BOOT_GLITCH2);
+	CHECK_INT(flash_boot_type(13121, 0x0800, 0), BOOT_GLITCH2);
+	CHECK_INT(flash_boot_type(9188, 0x0800, 0), BOOT_GLITCH2);
+	CHECK_INT(flash_boot_type(9188, 0x0801, 0), BOOT_GLITCH2M);
+	CHECK_INT(flash_boot_type(14352, 0, 0), BOOT_GLITCH2M);
+	CHECK_INT(flash_boot_type(6750, 0, 0), BOOT_GLITCH); // a stock Jasper CB: fat RGH1
+	CHECK_INT(flash_boot_type(1940, 0, 0), BOOT_GLITCH);
+	CHECK_INT(flash_boot_type(13182, 0, 0), BOOT_UNKNOWN); // a slim build DashLaunch doesn't list
+	CHECK_INT(flash_boot_type(0, 0, 0), BOOT_UNKNOWN);
+	// RGH3 by its CB_B whatever the CB_A, as console A's image (run 20): CB_A 10918 flags 0801h, CB_B 15432.
+	CHECK_INT(flash_boot_type(10918, 0x0801, 15432), BOOT_RGH3);
+	CHECK_INT(flash_boot_type(10918, 0x0801, 0), BOOT_UNKNOWN);
+	CHECK_INT(flash_boot_type(13121, 0x0800, 13182), BOOT_GLITCH2);
+	CHECK_STR(boot_type_name(BOOT_RGH3), "RGH3");
+	CHECK_STR(boot_type_name(BOOT_GLITCH2), "Glitch2 (RGH1.2/2)");
+	CHECK_STR(flash_cb_board(13121), "Corona");
+	CHECK_STR(flash_cb_board(7378), "Xenon");
+	CHECK_STR(flash_cb_board(9188), "Trinity");
+	CHECK_STR(flash_cb_board(20000), "unknown");
+	CHECK_STR(flash_storage_name(0x50000227), "NAND");
+	CHECK_STR(flash_storage_name(0x50020227), "eMMC");
+	CHECK_CONTEXT("%s", "");
+}
+
 int main(void)
 {
 	test_hdd_fixture();
@@ -1230,5 +1308,6 @@ int main(void)
 	test_identify_packet();
 	test_identify_packet_word0();
 	test_dvd_fixture();
+	test_flash();
 	return check_done("parse");
 }

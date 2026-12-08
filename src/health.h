@@ -38,6 +38,43 @@ void dvd_read(DvdInfo *info);
 // "Lite-On DG-16D5S" for a drive the app knows, else the model as the drive gave it; "-" if none.
 void dvd_model_text(const DvdInfo *dvd, char *out, size_t out_bytes);
 
+// ---- Boot image (the flash header and the CB's header, read once) ----
+
+// How the boot image gets unsigned code running, as DashLaunch names it from the CB's build, plus RGH3, which
+// DashLaunch doesn't know: its CB_B is RGH3's own small loader, build 15432 (console A, run 20). Glitch2 covers RGH1.2,
+// RGH2 and S-RGH alike: they differ in the glitch chip and the SMC image, not in the CB.
+typedef enum {
+	BOOT_UNKNOWN,
+	BOOT_JTAG,
+	BOOT_GLITCH, // RGH1, fat boards
+	BOOT_GLITCH2, // RGH1.2 / RGH2 / S-RGH
+	BOOT_GLITCH2M, // a devkit (manufacturing) CB
+	BOOT_RGH3, // chipless: the SMC does the glitch
+} BootType;
+
+typedef struct {
+	bool read; // the flash header and the CB_A's header were read and parsed
+	uint16_t cb_build, cb_flags;
+	uint16_t cbb_build; // 0 if the image has no CB_B or it couldn't be read
+	BootType type;
+	char error[96];
+} FlashInfo;
+
+// Opens \Device\Flash read-only and reads only the header and the CB headers (flash.c, fenced by flash_parse.c).
+void flash_read(FlashInfo *flash);
+// "JTAG", "Glitch (RGH1)", "Glitch2 (RGH1.2/2)", "Glitch2m (devkit CB)", "RGH3" or "unknown".
+const char *boot_type_name(BootType type);
+// The boot flash from XboxHardwareInfo->Flags bit 17 (DashLaunch's IS_MMC_DEVICE): "eMMC" (Corona 4 GB) or "NAND".
+const char *flash_storage_name(uint32_t hardware_flags);
+
+// DashLaunch's resident plugin, launch.xex, if loaded: its exported version block (ordinal 1, ldat).
+typedef struct {
+	bool loaded;
+	uint16_t major, minor, target_kernel, svn;
+} DashLaunchInfo;
+
+void dashlaunch_read(DashLaunchInfo *dashlaunch);
+
 // ---- System (kernel exports and SMC queries, read once) ----
 
 typedef struct {
@@ -52,6 +89,8 @@ typedef struct {
 	uint8_t tray; // 0 open, 1 unknown, 2 closed, 3 opening, 4 closing
 	uint8_t av_pack;
 	bool vertical;
+	FlashInfo flash; // by flash_read
+	DashLaunchInfo dashlaunch; // by dashlaunch_read
 	DvdInfo dvd; // read after the rest, by dvd_read
 } SystemInfo;
 
