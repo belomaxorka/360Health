@@ -167,6 +167,12 @@ const char *smart_name(uint8_t id)
 	case 0x0A: return "Spin Retry Count";
 	case 0x0B: return "Calibration Retry Count";
 	case 0x0C: return "Power Cycle Count";
+	// SSD attributes, as smartmontools names Samsung's.
+	case 0xB1: return "Wear Leveling Count";
+	case 0xB3: return "Used Reserved Blocks";
+	case 0xB5: return "Program Fail Count";
+	case 0xB6: return "Erase Fail Count";
+	case 0xB7: return "Runtime Bad Blocks";
 	case 0xBB: return "Reported Uncorrectable";
 	case 0xBC: return "Command Timeout";
 	case 0xBD: return "High Fly Writes";
@@ -183,6 +189,8 @@ const char *smart_name(uint8_t id)
 	case 0xC8: return "Write Error Rate";
 	case 0xDF: return "Load/Unload Retry Count";
 	case 0xE1: return "Load/Unload Cycle Count";
+	case 0xEB: return "POR Recovery Count";
+	case 0xF1: return "Total LBAs Written";
 	default: return "Vendor specific";
 	}
 }
@@ -205,9 +213,11 @@ static bool is_packed_temperature(const SmartAttribute *attribute)
 
 void smart_raw_text(const SmartAttribute *attribute, char *out, size_t out_bytes)
 {
-	if (is_packed_temperature(attribute))
-		snprintf(out, out_bytes, "%u C (%u-%u)", attribute->raw_bytes[0], attribute->raw_bytes[2],
-			attribute->raw_bytes[4]);
+	const uint8_t *b = attribute->raw_bytes;
+	if (is_packed_temperature(attribute) && b[2] && b[2] <= b[0] && b[0] <= b[4])
+		snprintf(out, out_bytes, "%u C (%u-%u)", b[0], b[2], b[4]);
+	else if (is_packed_temperature(attribute))
+		snprintf(out, out_bytes, "%u C", b[0]);
 	else
 		snprintf(out, out_bytes, "%llu", (unsigned long long)attribute->raw);
 }
@@ -259,6 +269,8 @@ static void read_smart(DiskInfo *info, const uint8_t *data, const uint8_t *thres
 			entry[5] < 100) {
 			info->have_temperature = true;
 			info->temperature = entry[5];
+			// A range only if it holds the current value: Samsung SSDs leave those bytes zero.
+			info->have_temperature_range = entry[7] && entry[7] <= entry[5] && entry[5] <= entry[9];
 			info->temperature_min = entry[7];
 			info->temperature_max = entry[9];
 		}

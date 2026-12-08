@@ -73,9 +73,11 @@ static void write_disk(FILE *file, const DiskInfo *disk)
 		disk->smart_enabled ? "enabled" : "disabled");
 	fprintf(file, "Drive self-status: %s\n", smart_status_name(disk->smart_status));
 	fprintf(file, "Health:            %s (%s)\n", grade_name(disk->grade), disk->grade_reason);
-	if (disk->have_temperature)
+	if (disk->have_temperature_range)
 		fprintf(file, "Temperature:       %u C (lifetime min %u, max %u)\n", disk->temperature,
 			disk->temperature_min, disk->temperature_max);
+	else if (disk->have_temperature)
+		fprintf(file, "Temperature:       %u C\n", disk->temperature);
 	if (!disk->have_smart) {
 		fprintf(file, "\n");
 		return;
@@ -125,7 +127,7 @@ bool report_export(const SystemInfo *system, const Thermals *thermals, const Dis
 		xsdk_log_write("report: %s", message);
 		return false;
 	}
-	snprintf(message, message_bytes, "Saved %s beside 360Health.xex", name);
+	snprintf(message, message_bytes, "Saved %s", name);
 	xsdk_log_write("report: saved %s", name);
 	return true;
 }

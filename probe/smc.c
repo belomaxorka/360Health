@@ -52,6 +52,8 @@ const char *av_pack_name(uint8_t value)
 	case 0x5B: return "VGA";
 	case 0x43: return "Composite (TV)";
 	case 0x4F: return "Composite (HD)";
+	// Seen on console B (SMC 1.51) with a composite (RCA) cable: older SMCs number the packs their own way.
+	case 0x03: return "Composite";
 	default: return "unknown";
 	}
 }

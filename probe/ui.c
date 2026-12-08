@@ -1,4 +1,6 @@
-// The three tabs, drawn as text only: the font's block and box glyphs make the badges, bars and graphs.
+// The tabs, drawn as text only: the font's block and box glyphs make the badges, bars and graphs.
+// Two layouts: the full one for 1280x720, and a compact one for smaller outputs, such as the 640x480 a composite cable
+// gives, inside the title-safe area (10% in from each edge), as SD TVs crop the picture's edges.
 #include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
@@ -14,11 +16,17 @@
 #define DEGREES "°"
 
 enum {
-	MARGIN = 64,
 	CELL_W = XSDK_TEXT_CELL_WIDTH,
 	CELL_H = XSDK_TEXT_CELL_HEIGHT,
+
+	// The full layout's fixed positions, in 1280x720.
+	MARGIN = 64,
 	CONTENT_Y = 146,
 	FOOTER_Y = 640,
+
+	// The compact layout: rows of one cell from the safe area's top.
+	COMPACT_CONTENT_ROW = 3,
+	COMPACT_FOOTER_ROW = 17,
 
 	BACKGROUND_ARGB = 0xFF101820,
 	ACCENT_ARGB = 0xFF7CDB5A,
@@ -33,17 +41,50 @@ enum {
 	HISTORY_ARGB = 0xFF5A9BD8,
 };
 
+// Where this frame draws: the full layout's margins, or the compact one's safe area.
+static struct {
+	bool compact;
+	int32_t left, top, right, bottom;
+	// Cells from a field's label to its value.
+	int value_column;
+} frame;
+
+static int32_t row_y(int row)
+{
+	return frame.top + row * CELL_H;
+}
+
+// The cells from x to the right edge.
+static int cells_left(int32_t x)
+{
+	return (int)((frame.right - x) / CELL_W);
+}
+
+// Copies at most cells code points of utf8.
+static void fit(char *out, size_t out_bytes, const char *utf8, int cells)
+{
+	size_t n = 0;
+	for (int count = 0; utf8[n] && n + 1 < out_bytes; n++) {
+		if (((unsigned char)utf8[n] & 0xC0) != 0x80 && count++ == cells)
+			break;
+		out[n] = utf8[n];
+	}
+	out[n] = 0;
+}
+
 static void text(int32_t x, int32_t y, uint32_t scale, uint32_t argb, const char *format, ...)
 	__attribute__((format(printf, 5, 6)));
 
+// Formats and draws a line, cut at the right edge.
 static void text(int32_t x, int32_t y, uint32_t scale, uint32_t argb, const char *format, ...)
 {
-	char line[1024];
+	char line[1024], cut[1024];
 	va_list args;
 	va_start(args, format);
 	vsnprintf(line, sizeof line, format, args);
 	va_end(args);
-	xsdk_text_draw(x, y, scale, argb, line);
+	fit(cut, sizeof cut, line, cells_left(x) / (int)scale);
+	xsdk_text_draw(x, y, scale, argb, cut);
 }
 
 static uint32_t text_width(const char *utf8, uint32_t scale)
@@ -84,21 +125,52 @@ static uint32_t badge(int32_t x, int32_t y, uint32_t scale, uint32_t background_
 	return (uint32_t)cells * CELL_W * scale;
 }
 
-static void rule(int32_t y, uint32_t width)
+static void rule(int32_t y)
 {
 	char line[128 * 3 + 1];
-	repeat(line, sizeof line, RULE, (int)((width - 2 * MARGIN) / CELL_W));
-	xsdk_text_draw(MARGIN, y, 1, DIM_ARGB, line);
+	repeat(line, sizeof line, RULE, cells_left(frame.left));
+	xsdk_text_draw(frame.left, y, 1, DIM_ARGB, line);
 }
 
-// A label and its value, the value at a fixed column.
+// A label and its value, the value at a fixed column and cut at the right edge.
 static void field(int32_t x, int32_t y, uint32_t value_argb, const char *label, const char *value)
 {
 	xsdk_text_draw(x, y, 1, LABEL_ARGB, label);
-	xsdk_text_draw(x + 18 * CELL_W, y, 1, value_argb, value);
+	text(x + frame.value_column * CELL_W, y, 1, value_argb, "%s", value);
+}
+
+// A bar of cells from 20 to 100 C, filled up to celsius.
+static void temperature_bar(int32_t x, int32_t y, int cells, float celsius, uint32_t argb)
+{
+	enum { FROM = 20, TO = 100 };
+	int filled = (int)((celsius - FROM) / (TO - FROM) * (float)cells + 0.5f);
+	filled = filled < 0 ? 0 : filled > cells ? cells : filled;
+	char bar[THERMAL_HISTORY * 3 + 1];
+	repeat(bar, sizeof bar, BLOCK, filled);
+	xsdk_text_draw(x, y, 1, argb, bar);
+	repeat(bar, sizeof bar, SHADE, cells - filled);
+	xsdk_text_draw(x + filled * CELL_W, y, 1, DIM_ARGB, bar);
+}
+
+bool ui_tab_shown(const UiState *ui, int tab)
+{
+	// The full layout has room for the SMART table on the HDD tab.
+	return tab != TAB_SMART || ui->compact;
+}
+
+int ui_scroll_tab(const UiState *ui)
+{
+	return ui->compact ? TAB_SMART : TAB_HDD;
+}
+
+int ui_smart_rows(const UiState *ui)
+{
+	return ui->compact ? 12 : 19;
 }
 
 // ---- Header, tabs and footer ----
+
+static const char *const TAB_NAMES[TABS] = { "HDD", "SMART", "Thermals", "System" };
 
 static Grade tab_grade(int tab, const Thermals *thermals, const DiskInfo *disk)
 {
@@ -109,42 +181,66 @@ static Grade tab_grade(int tab, const Thermals *thermals, const DiskInfo *disk)
 	}
 }
 
-static void draw_header(uint32_t width, const UiState *ui, const Thermals *thermals, const DiskInfo *disk)
+static void draw_tabs(int32_t y, const UiState *ui, const Thermals *thermals, const DiskInfo *disk)
 {
-	xsdk_text_draw(MARGIN, 34, 2, ACCENT_ARGB, "360Health");
-	text(MARGIN + (int32_t)text_width("360Health", 2) + 14, 52, 1, LABEL_ARGB, "%s", app_version);
-
-	const Grade overall = grade_worst(disk->grade, thermals_grade(thermals));
-	const char *name = grade_name(overall);
-	const uint32_t badge_width = (uint32_t)(strlen(name) + 2) * CELL_W * 2;
-	const int32_t badge_x = (int32_t)(width - MARGIN - badge_width);
-	badge(badge_x, 34, 2, grade_argb(overall), BACKGROUND_ARGB, name);
-	xsdk_text_draw(badge_x - (int32_t)text_width("Console health", 1) - 16, 52, 1, LABEL_ARGB, "Console health");
-
-	static const char *const names[TABS] = { "HDD", "Thermals", "System" };
-	int32_t x = MARGIN;
+	int32_t x = frame.left;
 	for (int tab = 0; tab < TABS; tab++) {
+		if (!ui_tab_shown(ui, tab))
+			continue;
 		const bool selected = tab == ui->tab;
-		x += (int32_t)badge(x, 96, 1, selected ? ACCENT_ARGB : TAB_ARGB, selected ? BACKGROUND_ARGB : LABEL_ARGB,
-			names[tab]);
-		const Grade grade = tab_grade(tab, thermals, disk);
-		if (grade != GRADE_UNKNOWN || tab != TAB_SYSTEM)
-			xsdk_text_draw(x + 6, 96, 1, grade_argb(grade), DOT);
-		x += 3 * CELL_W;
+		x += (int32_t)badge(x, y, 1, selected ? ACCENT_ARGB : TAB_ARGB, selected ? BACKGROUND_ARGB : LABEL_ARGB,
+			TAB_NAMES[tab]);
+		if (tab == TAB_HDD || tab == TAB_THERMALS)
+			xsdk_text_draw(x + 6, y, 1, grade_argb(tab_grade(tab, thermals, disk)), DOT);
+		x += (frame.compact ? 2 : 3) * CELL_W;
 	}
-	rule(124, width);
 }
 
-static void draw_footer(uint32_t width, const UiState *ui, uint64_t now_ms)
+static void draw_header(const UiState *ui, const Thermals *thermals, const DiskInfo *disk)
 {
-	rule(FOOTER_Y, width);
-	const char *hints = ui->tab == TAB_HDD
-		? "LB/RB Tab    ↑↓ Scroll    X Save report    B Exit"
-		: "LB/RB Tab    X Save report    B Exit";
-	xsdk_text_draw(MARGIN, FOOTER_Y + 16, 1, LABEL_ARGB, hints);
-	if (ui->status[0] && now_ms < ui->status_until_ms)
-		xsdk_text_draw((int32_t)(width - MARGIN - text_width(ui->status, 1)), FOOTER_Y + 16, 1,
-			ui->status_ok ? GOOD_ARGB : BAD_ARGB, ui->status);
+	const Grade overall = grade_worst(disk->grade, thermals_grade(thermals));
+	const char *name = grade_name(overall);
+	if (frame.compact) {
+		xsdk_text_draw(frame.left, row_y(0), 1, ACCENT_ARGB, "360Health");
+		text(frame.left + 10 * CELL_W, row_y(0), 1, LABEL_ARGB, "%s", app_version);
+		const int32_t badge_x = frame.right - (int32_t)(strlen(name) + 2) * CELL_W;
+		badge(badge_x, row_y(0), 1, grade_argb(overall), BACKGROUND_ARGB, name);
+		xsdk_text_draw(badge_x - 8 * CELL_W, row_y(0), 1, LABEL_ARGB, "Console");
+		draw_tabs(row_y(1) + 4, ui, thermals, disk);
+		rule(row_y(2) + 4);
+		return;
+	}
+	xsdk_text_draw(MARGIN, 34, 2, ACCENT_ARGB, "360Health");
+	text(MARGIN + (int32_t)text_width("360Health", 2) + 14, 52, 1, LABEL_ARGB, "%s", app_version);
+	const uint32_t badge_width = (uint32_t)(strlen(name) + 2) * CELL_W * 2;
+	const int32_t badge_x = (int32_t)(frame.right - (int32_t)badge_width);
+	badge(badge_x, 34, 2, grade_argb(overall), BACKGROUND_ARGB, name);
+	xsdk_text_draw(badge_x - (int32_t)text_width("Console health", 1) - 16, 52, 1, LABEL_ARGB, "Console health");
+	draw_tabs(96, ui, thermals, disk);
+	rule(124);
+}
+
+static void draw_footer(const UiState *ui, uint64_t now_ms)
+{
+	const int32_t rule_y = frame.compact ? row_y(COMPACT_FOOTER_ROW) : (int32_t)FOOTER_Y;
+	const int32_t y = frame.compact ? row_y(COMPACT_FOOTER_ROW + 1) : (int32_t)FOOTER_Y + 16;
+	rule(rule_y);
+	const bool status = ui->status[0] && now_ms < ui->status_until_ms;
+	const uint32_t status_argb = ui->status_ok ? GOOD_ARGB : BAD_ARGB;
+	const bool scrolls = ui->tab == ui_scroll_tab(ui);
+	if (frame.compact) {
+		// No room for both: the status shows in place of the hints while it lasts.
+		if (status)
+			text(frame.left, y, 1, status_argb, "%s", ui->status);
+		else
+			xsdk_text_draw(frame.left, y, 1, LABEL_ARGB,
+				scrolls ? "LB/RB Tab  ↑↓ Scroll  X Report  B Exit" : "LB/RB Tab  X Save report  B Exit");
+		return;
+	}
+	xsdk_text_draw(MARGIN, y, 1, LABEL_ARGB,
+		scrolls ? "LB/RB Tab    ↑↓ Scroll    X Save report    B Exit" : "LB/RB Tab    X Save report    B Exit");
+	if (status)
+		xsdk_text_draw((int32_t)(frame.right - (int32_t)text_width(ui->status, 1)), y, 1, status_argb, ui->status);
 }
 
 // ---- HDD ----
@@ -163,23 +259,10 @@ static void counter_field(int32_t x, int32_t y, const DiskInfo *disk, const char
 		label, value);
 }
 
-static void draw_hdd(const UiState *ui, const DiskInfo *disk)
+// The drive's fields from y, a row apart, and gap more before the counters.
+static void hdd_fields(int32_t x, int32_t y, int32_t row, int32_t gap, const DiskInfo *disk)
 {
-	const int32_t x = MARGIN;
-	int32_t y = CONTENT_Y;
-	badge(x, y, 3, grade_argb(disk->grade), BACKGROUND_ARGB, grade_name(disk->grade));
-	y += 70;
-	xsdk_text_draw(x, y, 1, TEXT_ARGB, disk->grade_reason);
-	y += 40;
-	if (!disk->identified) {
-		xsdk_text_draw(x, y, 1, BAD_ARGB, disk->error[0] ? disk->error : "No hard drive found");
-		y += 30;
-		xsdk_text_draw(x, y, 1, LABEL_ARGB, "Only the internal SATA drive is supported. Please report your console:\n"
-						    "github.com/belomaxorka/360Health/issues");
-		return;
-	}
 	char value[96];
-	const int32_t row = 26;
 	field(x, y, TEXT_ARGB, "Model", disk->model);
 	y += row;
 	field(x, y, TEXT_ARGB, "Serial", disk->serial);
@@ -193,32 +276,31 @@ static void draw_hdd(const UiState *ui, const DiskInfo *disk)
 		disk->smart_enabled ? "enabled" : "disabled");
 	field(x, y, disk->smart_enabled ? TEXT_ARGB : CAUTION_ARGB, "SMART", value);
 	y += row;
-	const Grade self_check = disk->smart_status == SMART_STATUS_PASSED ? GRADE_GOOD
-		: disk->smart_status == SMART_STATUS_FAILING			  ? GRADE_BAD
-										  : GRADE_UNKNOWN;
+	Grade self_check = GRADE_UNKNOWN;
+	if (disk->smart_status == SMART_STATUS_PASSED)
+		self_check = GRADE_GOOD;
+	else if (disk->smart_status == SMART_STATUS_FAILING)
+		self_check = GRADE_BAD;
 	field(x, y, grade_argb(self_check), "Drive self-check", smart_status_name(disk->smart_status));
 	y += row;
-	if (disk->have_temperature) {
+	if (disk->have_temperature_range)
 		snprintf(value, sizeof value, "%u " DEGREES "C  (lifetime %u-%u)", disk->temperature, disk->temperature_min,
 			disk->temperature_max);
-		field(x, y, TEXT_ARGB, "Temperature", value);
-	} else {
-		field(x, y, LABEL_ARGB, "Temperature", "-");
-	}
+	else
+		snprintf(value, sizeof value, "%u " DEGREES "C", disk->temperature);
+	field(x, y, disk->have_temperature ? TEXT_ARGB : LABEL_ARGB, "Temperature", disk->have_temperature ? value : "-");
 	y += row;
 	const SmartAttribute *hours = smart_find(disk, 0x09);
 	if (hours) {
 		const uint32_t h = (uint32_t)hours->raw;
 		snprintf(value, sizeof value, "%lu h (%.1f days)", (unsigned long)h, (double)h / 24.0);
-		field(x, y, TEXT_ARGB, "Power-on time", value);
-	} else {
-		field(x, y, LABEL_ARGB, "Power-on time", "-");
 	}
+	field(x, y, hours ? TEXT_ARGB : LABEL_ARGB, "Power-on time", hours ? value : "-");
 	y += row;
 	const SmartAttribute *cycles = smart_find(disk, 0x0C);
 	snprintf(value, sizeof value, "%lu", cycles ? (unsigned long)(uint32_t)cycles->raw : 0ul);
 	field(x, y, cycles ? TEXT_ARGB : LABEL_ARGB, "Power cycles", cycles ? value : "-");
-	y += row + 10;
+	y += row + gap;
 	counter_field(x, y, disk, "Reallocated", 0x05);
 	y += row;
 	counter_field(x, y, disk, "Pending", 0xC5);
@@ -226,40 +308,88 @@ static void draw_hdd(const UiState *ui, const DiskInfo *disk)
 	counter_field(x, y, disk, "Uncorrectable", 0xC6);
 	y += row;
 	counter_field(x, y, disk, "CRC errors", 0xC7);
+}
 
-	// The SMART table on the right.
-	const int32_t tx = 620;
-	int32_t ty = CONTENT_Y;
+// The SMART table from y: a header, then rows of name_cells-wide names and raw_cells-wide raw values.
+static void smart_table(int32_t x, int32_t y, int32_t row, int name_cells, int raw_cells, const UiState *ui,
+	const DiskInfo *disk)
+{
 	if (!disk->have_smart) {
-		xsdk_text_draw(tx, ty, 1, LABEL_ARGB, "SMART data not available");
+		xsdk_text_draw(x, y, 1, LABEL_ARGB, "SMART data not available");
 		return;
 	}
-	xsdk_text_draw(tx, ty, 1, LABEL_ARGB, "ID  Attribute                 Cur Wst Thr          Raw");
-	ty += 30;
-	for (int i = ui->smart_scroll; i < disk->attribute_count && i < ui->smart_scroll + UI_SMART_ROWS; i++) {
+	text(x, y, 1, LABEL_ARGB, "ID  %-*s  Cur Wst Thr %*s", name_cells, "Attribute", raw_cells, "Raw");
+	y += frame.compact ? row : row + 7;
+	const int rows = ui_smart_rows(ui);
+	for (int i = ui->smart_scroll; i < disk->attribute_count && i < ui->smart_scroll + rows; i++, y += row) {
 		const SmartAttribute *a = &disk->attributes[i];
 		char raw[32];
 		smart_raw_text(a, raw, sizeof raw);
-		text(tx, ty, 1, a->grade == GRADE_GOOD ? TEXT_ARGB : grade_argb(a->grade), "%02X  %-24.24s  %3u %3u %3u %12s",
-			a->id, smart_name(a->id), a->value, a->worst, a->threshold, raw);
-		ty += 23;
+		text(x, y, 1, a->grade == GRADE_GOOD ? TEXT_ARGB : grade_argb(a->grade), "%02X  %-*.*s  %3u %3u %3u %*s",
+			a->id, name_cells, name_cells, smart_name(a->id), a->value, a->worst, a->threshold, raw_cells, raw);
 	}
-	if (disk->attribute_count > UI_SMART_ROWS) {
-		const int last = ui->smart_scroll + UI_SMART_ROWS < disk->attribute_count ? ui->smart_scroll + UI_SMART_ROWS
-											     : disk->attribute_count;
-		text(tx, ty + 4, 1, LABEL_ARGB, "%s%s rows %d-%d of %d", ui->smart_scroll > 0 ? "▲" : " ",
+	if (disk->attribute_count > rows) {
+		const int last = ui->smart_scroll + rows < disk->attribute_count ? ui->smart_scroll + rows
+										  : disk->attribute_count;
+		text(x, y + (frame.compact ? 0 : 4), 1, LABEL_ARGB, "%s%s rows %d-%d of %d", ui->smart_scroll > 0 ? "▲" : " ",
 			last < disk->attribute_count ? "▼" : " ", ui->smart_scroll + 1, last, disk->attribute_count);
 	}
 }
 
+// The verdict: a badge, its reason beside it (compact) or below it, or why there is none. Returns the next free y.
+static int32_t hdd_verdict(int32_t x, int32_t y, const DiskInfo *disk)
+{
+	if (frame.compact) {
+		const uint32_t width = badge(x, y, 1, grade_argb(disk->grade), BACKGROUND_ARGB, grade_name(disk->grade));
+		text(x + (int32_t)width + CELL_W, y, 1, TEXT_ARGB, "%s", disk->grade_reason);
+		y += CELL_H;
+	} else {
+		badge(x, y, 3, grade_argb(disk->grade), BACKGROUND_ARGB, grade_name(disk->grade));
+		y += 70;
+		xsdk_text_draw(x, y, 1, TEXT_ARGB, disk->grade_reason);
+		y += 40;
+	}
+	if (!disk->identified) {
+		text(x, y, 1, BAD_ARGB, "%s", disk->error[0] ? disk->error : "No hard drive found");
+		y += frame.compact ? 2 * CELL_H : 30;
+		text(x, y, 1, LABEL_ARGB, "Only the internal SATA drive is supported.");
+		text(x, y + CELL_H, 1, LABEL_ARGB, "Please report: github.com/belomaxorka/360Health");
+	}
+	return y;
+}
+
+static void draw_hdd(const UiState *ui, const DiskInfo *disk)
+{
+	if (frame.compact) {
+		const int32_t y = hdd_verdict(frame.left, row_y(COMPACT_CONTENT_ROW), disk);
+		if (disk->identified)
+			hdd_fields(frame.left, y, CELL_H, 0, disk);
+		return;
+	}
+	const int32_t y = hdd_verdict(MARGIN, CONTENT_Y, disk);
+	if (!disk->identified)
+		return;
+	hdd_fields(MARGIN, y, 26, 10, disk);
+	smart_table(620, CONTENT_Y, 23, 24, 12, ui, disk);
+}
+
+static void draw_smart(const UiState *ui, const DiskInfo *disk)
+{
+	if (!disk->identified) {
+		hdd_verdict(frame.left, row_y(COMPACT_CONTENT_ROW), disk);
+		return;
+	}
+	smart_table(frame.left, row_y(COMPACT_CONTENT_ROW), CELL_H, 20, 11, ui, disk);
+}
+
 // ---- Thermals ----
 
-// The last count samples, oldest first, as eighth-blocks between their own lowest and highest.
-static void sparkline(int32_t x, int32_t y, const Thermals *thermals, int sensor)
+// The last cells samples, oldest first, as eighth-blocks between their own lowest and highest; with label, the range
+// goes on the line below.
+static void sparkline(int32_t x, int32_t y, const Thermals *thermals, int sensor, int cells, bool label)
 {
-	static const char *const levels[8] = { "▁", "▂", "▃", "▄", "▅", "▆", "▇",
-		"█" };
-	const int count = thermals->samples < THERMAL_HISTORY ? (int)thermals->samples : THERMAL_HISTORY;
+	static const char *const levels[8] = { "▁", "▂", "▃", "▄", "▅", "▆", "▇", "█" };
+	const int count = thermals->samples < (uint32_t)cells ? (int)thermals->samples : cells;
 	if (count == 0)
 		return;
 	float values[THERMAL_HISTORY];
@@ -278,7 +408,7 @@ static void sparkline(int32_t x, int32_t y, const Thermals *thermals, int sensor
 	}
 	char line[THERMAL_HISTORY * 3 + 1];
 	size_t n = 0;
-	for (int i = 0; i < THERMAL_HISTORY - count; i++)
+	for (int i = 0; i < cells - count; i++)
 		line[n++] = ' ';
 	for (int i = 0; i < count; i++) {
 		int level = (int)((values[i] - low) / (high - low) * 7.0f + 0.5f);
@@ -288,11 +418,42 @@ static void sparkline(int32_t x, int32_t y, const Thermals *thermals, int sensor
 	}
 	line[n] = 0;
 	xsdk_text_draw(x, y, 1, HISTORY_ARGB, line);
-	text(x, y + 26, 1, LABEL_ARGB, "last %d s, %.0f-%.0f " DEGREES "C", count, (double)low, (double)high);
+	if (label)
+		text(x, y + 26, 1, LABEL_ARGB, "last %d s, %.0f-%.0f " DEGREES "C", count, (double)low, (double)high);
+}
+
+static void draw_thermals_compact(const Thermals *thermals)
+{
+	const int32_t x = frame.left;
+	int32_t y = row_y(COMPACT_CONTENT_ROW);
+	const Grade overall = thermals_grade(thermals);
+	const int32_t after_badge = x + (int32_t)badge(x, y, 1, grade_argb(overall), BACKGROUND_ARGB, grade_name(overall)) +
+		CELL_W;
+	if (!thermals->known) {
+		text(after_badge, y, 1, BAD_ARGB, "The SMC gave no temperatures.");
+		return;
+	}
+	text(after_badge, y, 1, LABEL_ARGB, "Live, every second");
+	y += CELL_H;
+	enum { BAR_CELLS = 32, GRAPH_CELLS = 30 };
+	for (int s = 0; s < SENSORS; s++, y += 3 * CELL_H) {
+		const float now = thermals->now[s];
+		const uint32_t argb = grade_argb(sensor_grade(s, now));
+		xsdk_text_draw(x, y, 1, TEXT_ARGB, sensor_name(s));
+		text(x + 7 * CELL_W, y, 1, argb, "%5.1f" DEGREES "C", (double)now);
+		temperature_bar(x + 16 * CELL_W, y, BAR_CELLS, now, argb);
+		text(x, y + CELL_H, 1, LABEL_ARGB, "%.1f-%.1f", (double)thermals->min[s], (double)thermals->max[s]);
+		sparkline(x + 18 * CELL_W, y + CELL_H, thermals, s, GRAPH_CELLS, false);
+	}
+	text(x, row_y(COMPACT_FOOTER_ROW - 1), 1, LABEL_ARGB, "Caution 80" DEGREES "C (board 60), bad 90 (board 70)");
 }
 
 static void draw_thermals(const Thermals *thermals)
 {
+	if (frame.compact) {
+		draw_thermals_compact(thermals);
+		return;
+	}
 	const int32_t x = MARGIN;
 	int32_t y = CONTENT_Y;
 	const Grade overall = thermals_grade(thermals);
@@ -304,7 +465,6 @@ static void draw_thermals(const Thermals *thermals)
 	text(x + (int32_t)badge_width + 24, y + 10, 1, LABEL_ARGB,
 		"Live from the SMC, every second. Caution from 80 " DEGREES "C (board 60), bad from 90 (board 70).");
 	y += 64;
-	enum { BAR_CELLS = THERMAL_HISTORY, BAR_FROM = 20, BAR_TO = 100 };
 	const int32_t bar_x = 470;
 	for (int s = 0; s < SENSORS; s++, y += 104) {
 		const float now = thermals->now[s];
@@ -315,26 +475,20 @@ static void draw_thermals(const Thermals *thermals)
 		xsdk_text_draw(x + 120, y, 3, argb, reading);
 		xsdk_text_draw(x + 120 + (int32_t)text_width(reading, 3) + 6, y + 6, 1, argb, DEGREES "C");
 		text(x, y + 70, 1, LABEL_ARGB, "min %.1f   max %.1f", (double)thermals->min[s], (double)thermals->max[s]);
-
-		// 20 to 100 C across the bar.
-		int filled = (int)((now - BAR_FROM) / (BAR_TO - BAR_FROM) * BAR_CELLS + 0.5f);
-		filled = filled < 0 ? 0 : filled > BAR_CELLS ? BAR_CELLS : filled;
-		char bar[BAR_CELLS * 3 + 1];
-		repeat(bar, sizeof bar, BLOCK, filled);
-		xsdk_text_draw(bar_x, y + 4, 1, argb, bar);
-		repeat(bar, sizeof bar, SHADE, BAR_CELLS - filled);
-		xsdk_text_draw(bar_x + filled * CELL_W, y + 4, 1, DIM_ARGB, bar);
-		sparkline(bar_x, y + 34, thermals, s);
+		temperature_bar(bar_x, y + 4, THERMAL_HISTORY, now, argb);
+		sparkline(bar_x, y + 34, thermals, s, THERMAL_HISTORY, true);
 	}
 }
 
 // ---- System ----
 
+// A row apart, with gap more between the kernel's, the SMC's and the session's groups.
 static void draw_system(const UiState *ui, const SystemInfo *system, uint64_t now_ms)
 {
-	const int32_t x = MARGIN;
-	int32_t y = CONTENT_Y;
-	const int32_t row = 28;
+	const int32_t x = frame.left;
+	int32_t y = frame.compact ? row_y(COMPACT_CONTENT_ROW) : (int32_t)CONTENT_Y;
+	const int32_t row = frame.compact ? CELL_H : 28;
+	const int32_t gap = frame.compact ? CELL_H / 2 : 12;
 	char value[96];
 	if (system->kernel_known)
 		snprintf(value, sizeof value, "2.0.%u.%u", system->kernel_build, system->kernel_qfe);
@@ -351,7 +505,7 @@ static void draw_system(const UiState *ui, const SystemInfo *system, uint64_t no
 		field(x, y, TEXT_ARGB, "PCI bridge rev", value);
 		y += row;
 	}
-	y += 12;
+	y += gap;
 	if (system->smc_known) {
 		snprintf(value, sizeof value, "%u.%u", system->smc_major, system->smc_minor);
 		field(x, y, TEXT_ARGB, "SMC version", value);
@@ -370,7 +524,7 @@ static void draw_system(const UiState *ui, const SystemInfo *system, uint64_t no
 		field(x, y, BAD_ARGB, "SMC", "not available");
 		y += row;
 	}
-	y += 12;
+	y += gap;
 	const time_t now = time(NULL);
 	const struct tm *local = localtime(&now);
 	if (local && local->tm_year >= 120) {
@@ -386,12 +540,25 @@ static void draw_system(const UiState *ui, const SystemInfo *system, uint64_t no
 void ui_draw(uint32_t width, uint32_t height, const UiState *ui, const SystemInfo *system, const Thermals *thermals,
 	const DiskInfo *disk, uint64_t now_ms)
 {
-	(void)height;
-	draw_header(width, ui, thermals, disk);
+	frame.compact = ui->compact;
+	if (frame.compact) {
+		frame.left = (int32_t)width / 10;
+		frame.top = (int32_t)height / 10;
+		frame.value_column = 18;
+	} else {
+		frame.left = MARGIN;
+		frame.top = 34;
+		frame.value_column = 18;
+	}
+	frame.right = (int32_t)width - frame.left;
+	frame.bottom = (int32_t)height - frame.top;
+
+	draw_header(ui, thermals, disk);
 	switch (ui->tab) {
 	case TAB_HDD: draw_hdd(ui, disk); break;
+	case TAB_SMART: draw_smart(ui, disk); break;
 	case TAB_THERMALS: draw_thermals(thermals); break;
 	default: draw_system(ui, system, now_ms); break;
 	}
-	draw_footer(width, ui, now_ms);
+	draw_footer(ui, now_ms);
 }

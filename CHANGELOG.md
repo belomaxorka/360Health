@@ -5,6 +5,20 @@ and versions follow [Semantic Versioning](https://semver.org/) (0.x: research, a
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-08
+
+Tested on DevGL (console B, Samsung 870 EVO SSD, composite cable).
+
+### Added
+- Compact layout for outputs below 1280x720, such as the 640x480 of a composite cable: everything inside the TV's
+  title-safe area, the SMART table on its own **SMART** tab.
+- Names for SSD SMART attributes (B1, B3, B5, B6, B7, EB, F1).
+- AV pack `0x03` named Composite (seen with an RCA cable on SMC 1.51).
+
+### Fixed
+- On a 640x480 output the screen ran off the right and bottom edges, and the version overlapped "Console health".
+- Drives that keep no lifetime temperature range (Samsung SSDs) showed "lifetime 0-0".
+
 ## [0.4.0] - 2026-12-08
 
 The probe becomes the app: `360Health.xex`.
@@ -63,7 +77,8 @@ the drive. Tested only, never published as a binary; superseded by 0.3.0.
 - Repository: README (EN/RU), MIT license, research notes, issue template.
 - First probe draft for the Microsoft XDK (never built; replaced in 0.2.0).
 
-[Unreleased]: https://github.com/belomaxorka/360Health/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/belomaxorka/360Health/compare/v0.4.1...HEAD
+[0.4.1]: https://github.com/belomaxorka/360Health/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/belomaxorka/360Health/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/belomaxorka/360Health/compare/v0.1.0...v0.3.0
 [0.1.0]: https://github.com/belomaxorka/360Health/releases/tag/v0.1.0

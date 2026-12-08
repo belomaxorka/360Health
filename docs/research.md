@@ -112,6 +112,7 @@ Step 2 starts only after step 1 gives a clean log (no hang, IDENTIFY matches the
 |---|---|---|---|
 | 2026-12-08 | A: RGH, stock 500 GB | 2.0.17559.0 | **ATA pass-through works.** See run 1 below |
 | 2026-12-08 | A: RGH, stock 500 GB | 2.0.17559.0 | 360Health 0.4.0 UI, live temps and report export work. Run 3 |
+| 2026-12-08 | B: DevGL, Samsung 870 EVO SSD | 2.0.17559.0 | Same ATA path works on DevGL and an SSD; composite gives 640x480. Runs 4-5 |
 
 ### Run 1 — 2026-12-08, console A (RGH, probe 0.2.0)
 
@@ -156,5 +157,37 @@ Step 2 starts only after step 1 gives a clean log (no hang, IDENTIFY matches the
 - Found: the tray state was read once at launch, so opening the tray did not show. 0.4.0's next build reads the tray
   and orientation (`0x0A`, `0x17`) with the temperatures every second, and logs how long SMC queries take, to put a
   number on the cost of polling.
-- Second run of that build: the tray state follows the tray within the second, and the owner saw no other change.
-  The log with the SMC timings was not fetched (FTP down); the next run on a console should collect it.
+- Second run of that build (log fetched later): the tray goes `closed -> opening -> open -> closing -> closed`, each
+  state within the second; the owner saw no other change. 162 temperature readings, none failed.
+- **SMC query cost:** 497 queries, **252 us on average, longest 460 us** (`HalSendSMCMessage`, timed with
+  `CLOCK_MONOTONIC`). Three queries a second (temperatures, tray, orientation) take about 0.75 ms of each second, under
+  5% of one 16.7 ms frame once a second: polling every second costs nothing visible.
+
+### Run 4 — 2026-12-08, console B (DevGL / Zero Fuses, 360Health 0.4.0)
+
+- **The ATA path works on DevGL too**, unchanged: `NtCreateFile` on `Partition0` read+write, `IOCTL_IDE_PASS_THROUGH`
+  IDENTIFY, SMART status / data / thresholds all status 0. Drive: Samsung SSD 870 EVO 1TB (SATA SSD in place of the
+  stock HDD), fw SVT03B6Q, 1,953,525,168 sectors, self-status PASSED, 15 attributes, health GOOD.
+- Samsung's SSD attributes: 05, 09, 0C, B1 (wear leveling), B3, B5, B6, B7, BB, BE (temperature, 31 °C), C3, C7, EB,
+  F1 (total LBAs written: 449,996,816 = 230 GB), FC. **BE keeps no lifetime range**: raw bytes 2 and 4 are 0, so 0.4.0
+  showed "lifetime 0-0". The range is now shown only when it holds the current value.
+- Board: hardware flags `0x00000223`, PCI bridge rev `0x02`, SMC 1.51 (console A: `0x50000227`, `0x90`, SMC 2.5: an
+  older board). Temps CPU 67-69, GPU 69-72, EDRAM 66-68, board 40 °C. SMC queries: 211 us on average, longest 302 us.
+- **AV pack `0x03` with a composite (RCA) cable.** Free60's list gives composite as `0x43` / `0x4F`, so this SMC
+  numbers the packs differently; `0x03` is now named Composite.
+- **Display: 640x480 interlaced.** xsdk logs `the output is 640x480, interlaced 1, which 1280x720 isn't tried on`, so
+  the title gets a 640x480 frame. 0.4.0's layout assumed 1280x720: drawn at twice the size, it ran off the right and
+  bottom, and the TV's overscan crops the edges besides (Aurora overflows the same TV). Fixed by a compact layout for
+  outputs below 1280x720: 51 x 19 cells inside the title-safe area (10% in from each edge), with the SMART table on
+  its own tab.
+- Clean exit (`exit: status 0`); report saved.
+
+### Run 5 — 2026-12-08, console B (DevGL, 360Health 0.4.1 build)
+
+- `ui: 640x480, compact layout`: everything inside the screen on the composite TV, four tabs, the SMART tab scrolls,
+  the report saves; the owner saw no problem. 197 SMC queries, 209 us on average, longest 276 us; clean exit.
+
+**Display modes (xsdk `src/display.c`).** On a progressive output (HDMI, VGA, component 480p/720p/1080p) xsdk draws
+1280x720 and the display scaler fills the output, letterboxed on a 4:3 screen: the full layout everywhere. On an
+interlaced one (composite, component 480i/1080i, PAL 576i) it takes the kernel's mode, whose size only a log shows:
+640x480 on NTSC composite. Untested: 4:3 letterbox, PAL 576i, component 1080i.

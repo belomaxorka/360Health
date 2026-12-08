@@ -45,7 +45,7 @@ security sector is never touched.
 | Hack | Dashboard | HDD | Status |
 |---|---|---|---|
 | RGH | 17559 (Metro) | Stock 500 GB (Seagate ST500LM012) | ✅ works (probe 0.2.0+) |
-| DevGL (Zero Fuses) | 17559 (Metro) | — | ⏳ after RGH |
+| DevGL (Zero Fuses) | 17559 (Metro) | Samsung 870 EVO 1 TB (SSD) | ✅ works (0.4.0) |
 | JTAG | any | any | ❔ untested |
 | any | NXE / Blades (pre-Metro) | any | ❔ untested — kernel internals may differ |
 | any | any | Third-party / USB storage | ❔ untested |
@@ -62,6 +62,9 @@ Tested on something not listed? Please open a [probe report](../../issues/new?te
      the last minute as a graph;
    - **System**: kernel, SMC version, power-on reason, tray, AV cable, orientation.
 
+   On an SD output (composite, 640x480) the screen keeps to the TV's safe area and the SMART table gets its own
+   **SMART** tab.
+
    | Button | Action |
    |---|---|
    | **LB / RB** or D-pad ←/→ | Switch tab |
@@ -75,7 +78,7 @@ Tested on something not listed? Please open a [probe report](../../issues/new?te
 - [x] Repository, build docs, research notes
 - [x] `probe`: SMC dump, kernel info, device enumeration, ATA pass-through tests
 - [x] Working ATA path on a retail kernel (RGH, 17559): IDENTIFY + SMART data/thresholds
-- [ ] Same on DevGL
+- [x] Same on DevGL
 - [x] CI builds and tagged releases ([CHANGELOG](CHANGELOG.md))
 - [x] Main app: HDD / Thermals / System tabs, health grades, live temperatures, report export (0.4.0)
 - [ ] DVD drive info

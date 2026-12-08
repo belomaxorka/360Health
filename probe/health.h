@@ -102,7 +102,10 @@ typedef struct {
 	SmartAttribute attributes[SMART_MAX_ATTRIBUTES];
 	int attribute_count;
 	bool have_temperature;
-	uint8_t temperature, temperature_min, temperature_max;
+	uint8_t temperature;
+	// Some drives (Samsung SSDs) keep no lifetime range.
+	bool have_temperature_range;
+	uint8_t temperature_min, temperature_max;
 	Grade grade;
 	char grade_reason[96];
 	char error[96];
@@ -125,12 +128,16 @@ void devices_log(void);
 
 enum {
 	TAB_HDD,
+	// Only in the compact layout: the full one has the table on the HDD tab.
+	TAB_SMART,
 	TAB_THERMALS,
 	TAB_SYSTEM,
 	TABS,
 };
 
 typedef struct {
+	// The compact layout, for outputs below 1280x720 (composite's 640x480).
+	bool compact;
 	int tab;
 	int smart_scroll; // first SMART row shown
 	char status[128]; // the last export's outcome, shown until status_until_ms
@@ -139,8 +146,10 @@ typedef struct {
 	uint64_t started_ms;
 } UiState;
 
-// The SMART rows the HDD tab shows at once; main.c scrolls by them.
-enum { UI_SMART_ROWS = 19 };
+// Whether the layout has this tab, the tab the SMART table scrolls on, and the rows it shows at once.
+bool ui_tab_shown(const UiState *ui, int tab);
+int ui_scroll_tab(const UiState *ui);
+int ui_smart_rows(const UiState *ui);
 
 // Queues one frame of text for the current tab; the target is set, the resolve is the caller's.
 void ui_draw(uint32_t width, uint32_t height, const UiState *ui, const SystemInfo *system, const Thermals *thermals,

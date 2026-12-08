@@ -15,7 +15,7 @@
 #include "xsdk/present.h"
 #include "xsdk/text.h"
 
-#define PROBE_VERSION "0.4.0"
+#define PROBE_VERSION "0.4.1"
 
 const char app_version[] = PROBE_VERSION;
 
@@ -63,7 +63,8 @@ static uint16_t buttons_down(void)
 
 static void scroll_smart(int rows)
 {
-	const int last = disk.attribute_count > UI_SMART_ROWS ? disk.attribute_count - UI_SMART_ROWS : 0;
+	const int shown = ui_smart_rows(&ui);
+	const int last = disk.attribute_count > shown ? disk.attribute_count - shown : 0;
 	ui.smart_scroll += rows;
 	ui.smart_scroll = ui.smart_scroll < 0 ? 0 : ui.smart_scroll > last ? last : ui.smart_scroll;
 }
@@ -80,12 +81,16 @@ static bool handle_input(uint64_t now)
 		return false;
 	}
 	if (pressed & TAB_PREVIOUS)
-		ui.tab = (ui.tab + TABS - 1) % TABS;
+		do
+			ui.tab = (ui.tab + TABS - 1) % TABS;
+		while (!ui_tab_shown(&ui, ui.tab));
 	if (pressed & TAB_NEXT)
-		ui.tab = (ui.tab + 1) % TABS;
-	if (ui.tab == TAB_HDD && pressed & INPUT_GAMEPAD_DPAD_UP)
+		do
+			ui.tab = (ui.tab + 1) % TABS;
+		while (!ui_tab_shown(&ui, ui.tab));
+	if (ui.tab == ui_scroll_tab(&ui) && pressed & INPUT_GAMEPAD_DPAD_UP)
 		scroll_smart(-1);
-	if (ui.tab == TAB_HDD && pressed & INPUT_GAMEPAD_DPAD_DOWN)
+	if (ui.tab == ui_scroll_tab(&ui) && pressed & INPUT_GAMEPAD_DPAD_DOWN)
 		scroll_smart(1);
 	if (pressed & INPUT_GAMEPAD_X) {
 		ui.status_ok = report_export(&system_info, &thermals, &disk, ui.status, sizeof ui.status);
@@ -115,7 +120,8 @@ static void run_ui(void)
 		xsdk_gpu_close();
 		return;
 	}
-	xsdk_log_write("ui: %ux%u", (unsigned)width, (unsigned)height);
+	ui.compact = width < 1280 || height < 720;
+	xsdk_log_write("ui: %ux%u, %s layout", (unsigned)width, (unsigned)height, ui.compact ? "compact" : "full");
 	uint64_t next_sample = now_ms() + THERMAL_PERIOD_MS;
 	for (;;) {
 		const uint64_t now = now_ms();
