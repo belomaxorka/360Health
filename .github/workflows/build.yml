@@ -1,0 +1,108 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+env:
+  # The xsdk commit 360Health builds against. Bump it deliberately: a new commit rebuilds the toolchain cache.
+  XSDK_REPO: xenosworks/xsdk
+  XSDK_REF: 9e6de98f6b5d737bce0fecd2864edae94bdd2637
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    # xsdk is built and tested on Debian 13.
+    container: debian:trixie
+    steps:
+      - name: Install packages
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends build-essential bison flex texinfo libgmp-dev libmpfr-dev \
+            libmpc-dev curl ca-certificates xz-utils patch python3 cmake ninja-build git zstd
+
+      - uses: actions/checkout@v4
+
+      - name: Check out xsdk
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ env.XSDK_REPO }}
+          ref: ${{ env.XSDK_REF }}
+          path: xsdk
+
+      - name: Restore toolchain
+        id: toolchain
+        uses: actions/cache@v4
+        with:
+          path: xsdk-gcc
+          key: xsdk-gcc-${{ runner.os }}-trixie-${{ hashFiles('xsdk/tools/toolchain/**') }}
+
+      - name: Build toolchain (GCC 15, binutils, newlib)
+        if: steps.toolchain.outputs.cache-hit != 'true'
+        run: |
+          PREFIX="$GITHUB_WORKSPACE/xsdk-gcc" WORK=/tmp/xsdk-gcc-work JOBS=$(nproc) \
+            bash xsdk/tools/toolchain/build.sh > toolchain-build.log 2>&1 || { tail -100 toolchain-build.log; exit 1; }
+          tail -5 toolchain-build.log
+
+      - name: Build libxsdk
+        run: make -C xsdk -j"$(nproc)" build/libxsdk.a TOOLCHAIN="$GITHUB_WORKSPACE/xsdk-gcc/bin/powerpc-xsdk-elf-"
+
+      - name: Build probe
+        run: |
+          cmake -S probe -B probe/build -G Ninja \
+            -DCMAKE_TOOLCHAIN_FILE="$GITHUB_WORKSPACE/xsdk/cmake/xsdk.cmake" \
+            -DXSDK_TOOLCHAIN="$GITHUB_WORKSPACE/xsdk-gcc" -DCMAKE_BUILD_TYPE=RelWithDebInfo
+          cmake --build probe/build
+          ls -l probe/build/probe.xex
+
+      - name: Check the version matches the tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          version=$(sed -n 's/^#define PROBE_VERSION "\(.*\)"/\1/p' probe/main.c)
+          test "v$version" = "$GITHUB_REF_NAME" || { echo "tag $GITHUB_REF_NAME, probe/main.c says $version"; exit 1; }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: probe-xex
+          path: probe/build/probe.xex
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: probe-xex
+          path: dist
+
+      - name: Package
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          mkdir -p "pkg/360Health"
+          cp dist/probe.xex README.md LICENSE CHANGELOG.md "pkg/360Health/"
+          (cd pkg && zip -r "../360Health-$version.zip" 360Health)
+          # The release notes are this version's CHANGELOG section.
+          awk -v v="$version" '
+            $0 ~ "^## \\[" v "\\]" { on = 1; next }
+            on && /^## \[/ { exit }
+            on { print }
+          ' CHANGELOG.md > notes.md
+          test -s notes.md || echo "See CHANGELOG.md." > notes.md
+          cat notes.md
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          gh release create "$GITHUB_REF_NAME" "360Health-$version.zip" dist/probe.xex \
+            --title "360Health $version" --notes-file notes.md --prerelease --verify-tag

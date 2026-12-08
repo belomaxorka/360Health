@@ -95,4 +95,24 @@ Step 2 starts only after step 1 gives a clean log (no hang, IDENTIFY matches the
 
 | Date | Console | Kernel | Finding |
 |---|---|---|---|
-| — | — | — | waiting for the first `probe.log` |
+| 2026-12-08 | A: RGH, stock 500 GB | 2.0.17559.0 | **ATA pass-through works.** See run 1 below |
+
+### Run 1 — 2026-12-08, console A (RGH, probe 0.2.0)
+
+- Exports resolved by ordinal with `XexGetProcedureAddress`: all six found (41, 217, 222, 229, 342, 344).
+- **SMC ✅** — all eight read commands answer. Temps CPU 56.4 / GPU 52.2 / EDRAM 49.3 / board 39.6 °C,
+  SMC 2.5, power-on reason 0x11, tray closed, AV 0x1F (HDMI), vertical.
+- **Disk handle ✅** — `NtCreateFile("\Device\Harddisk0\Partition0", GENERIC_READ|GENERIC_WRITE)` succeeds;
+  `IOCTL_DISK_GET_DRIVE_GEOMETRY` gives 976,773,168 sectors of 512.
+- **`IOCTL_IDE_PASS_THROUGH` (0x4D028) ✅** with the original Xbox layout (8-byte IDEREGS, size, pointer;
+  data buffer from `MmAllocatePhysicalMemoryEx`), through `NtDeviceIoControlFile` on that handle:
+  - `IDENTIFY DEVICE` → ST500LM012 HN-M500MBB (Seagate Momentus SpinPoint M8, a Samsung design Seagate took over), fw 2BA30001, 500.1 GB, SMART supported + enabled.
+  - `SMART READ DATA` (B0/D0) and `SMART READ THRESHOLDS` (B0/D1) → full tables (23 attributes).
+  - `SMART RETURN STATUS` (B0/DA) → `0xC000016B` when sent **with** a 512-byte buffer. 0.3.0 sends it with none.
+- SMART on this drive: 0 reallocated / pending / uncorrectable / CRC; temperature attribute C2 packs
+  current/min/max = 36/27/54 °C into raw bytes 0/2/4. Power-On Hours raw = 40 with 1179 power cycles —
+  matches CrystalDiskInfo on a PC, so the raw value is plain hours.
+- `\Device` holds 39 objects (`Harddisk0`, `CdRom0`, `Mass0..2`, `Mu0/1`, `Flash`, …); `\Device\Harddisk0` holds 12
+  (`Partition0/1`, `SystemPartition`, `SystemExtPartition`, `SystemAuxPartition`, `Cache0/1`, …).
+  `NtOpenDirectoryObject` / `NtQueryDirectoryObject` follow the original Xbox prototypes.
+- Bug: the exit button was read from controller 1 only; the pad in use was another slot. 0.3.0 polls all four.

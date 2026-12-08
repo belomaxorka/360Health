@@ -1,46 +1,75 @@
 # Building 360Health
 
-## 1. Toolchain
+360Health is built with [xsdk](https://github.com/xenosworks/xsdk), an open-source (MIT) SDK and GCC
+toolchain for Xbox 360 titles on the retail kernel. **No Microsoft XDK and no Visual Studio are needed.**
 
-| Component | Version | Notes |
-|---|---|---|
-| Windows | 7 – 11 | VS2010 installs fine on Windows 10/11 |
-| Visual Studio | **2010** (Professional/Ultimate) + **SP1** | Express editions do not load XDK platforms |
-| Xbox 360 SDK (XDK) | 2.0.21256.x (recommended) or 2.0.21076.x | Proprietary — obtain it yourself, never commit it |
+## 1. WSL and Debian (Windows 10/11)
 
-Install order: Visual Studio 2010 → VS2010 SP1 → XDK. After installing the XDK, VS2010 shows a
-new platform **Xbox 360** and the environment variable `XEDK` points to the SDK
-(e.g. `C:\Program Files (x86)\Microsoft Xbox 360 SDK`).
+In an **administrator** terminal:
 
-Check: `echo %XEDK%` prints the SDK path, and `%XEDK%\lib\xbox\xboxkrnl.lib` exists.
+```powershell
+wsl --install -d Debian
+```
 
-## 2. Build
+Reboot if asked, then create the Linux user in the Debian window.
 
-1. Open `probe\probe.sln` in VS2010.
-2. Configuration **Release**, platform **Xbox 360**.
-3. Build → `probe\Release\probe.xex`.
+> If `wsl --install` fails with `Error: 50` / `WSL_E_INSTALL_COMPONENT_FAILED` and `dism.log` says
+> *"Parent features must be enabled"*, Windows has a pending update: restart (Start → Restart, not
+> Shut down) and run the command again.
 
-## 3. Run on the console
+## 2. Packages
 
-### Option A — FTP (Aurora / XeXMenu / DashLaunch)
-1. Upload `probe.xex` to e.g. `Hdd1:\Apps\360Health\`.
-2. Launch it from Aurora's file manager.
-3. When it returns to the dashboard, download `Hdd1:\Apps\360Health\probe.log`.
+In Debian:
 
-### Option B — XBDM (DevGL / devkit, recommended for development)
-DevGL consoles run the debug monitor `xbdm`, so the PC tools from the XDK work:
-1. Find the console's IP (Aurora shows it, or your router).
-2. **Xbox 360 Neighborhood** → *Add Xbox 360* → enter the IP. Set it as default console.
-3. In VS2010: project properties → *Console Deployment* → deploy to `devkit:\360Health`; F5 deploys and runs.
-4. **xbWatson** shows `OutputDebugString` output live — the probe prints everything there too.
+```bash
+sudo apt update && sudo apt install -y build-essential bison flex texinfo libgmp-dev libmpfr-dev \
+  libmpc-dev curl xz-utils patch python3 cmake ninja-build git
+```
 
-If Neighborhood can't see the console, check that `xbdm.xex` is loaded (DashLaunch/DevGL
-plugin config) and that the PC and console are in the same subnet.
+## 3. xsdk and its toolchain (once, ~10–20 min)
 
-## 4. Kernel reverse engineering (research phase)
+```bash
+git clone https://github.com/xenosworks/xsdk.git ~/xsdk
+cd ~/xsdk
+PREFIX=$HOME/xsdk-gcc WORK=$HOME/xsdk-gcc-work JOBS=$(nproc) bash tools/toolchain/build.sh
+make -j$(nproc)
+```
 
-- **Ghidra** (free) + the **XEXLoaderWV** loader, or IDA Pro with an XEX loader.
-- Kernel image: dump `xboxkrnl.exe` from your console's NAND / from the XDK's
-  recovery files. **Do not commit kernel binaries or databases** (they are copyrighted;
-  `.gitignore` already excludes them).
-- Note the exact kernel version (`probe.log` prints it) — offsets differ between versions.
+The script downloads GCC, binutils and newlib from ftp.gnu.org / sourceware.org and checks their SHA-256.
+`make` builds `libxsdk.a`, which titles link.
+
+## 4. Build the probe
+
+From the 360Health checkout (inside WSL, Windows drives are under `/mnt/c/...`):
+
+```bash
+cd probe
+cmake -S . -B build -G Ninja -DCMAKE_TOOLCHAIN_FILE=$HOME/xsdk/cmake/xsdk.cmake \
+  -DXSDK_TOOLCHAIN=$HOME/xsdk-gcc -DCMAKE_BUILD_TYPE=RelWithDebInfo
+cmake --build build
+```
+
+Result: `probe/build/probe.xex`.
+
+## 5. Run on the console
+
+The console must launch unsigned `.xex` files (RGH/JTAG/DevGL with Aurora, FSD or XeXMenu) and serve FTP.
+
+1. Upload over FTP, e.g. to `Hdd1:\Apps\360Health\`:
+   ```powershell
+   curl.exe -T probe\build\probe.xex "ftp://<console-ip>/Hdd1/Apps/360Health/" --user <ftp-user>
+   ```
+   (`curl` asks for the password; your FTP client works just as well.)
+2. Launch `probe.xex` from Aurora's file browser. It shows a summary; **Back** exits.
+3. Download the log written beside it:
+   ```powershell
+   curl.exe "ftp://<console-ip>/Hdd1/Apps/360Health/probe.log" --user <ftp-user> -o probe.log
+   ```
+
+If the console hangs, power it off and fetch `probe.log` anyway: every line is written as it happens, so the
+last line names the step that hung.
+
+## 6. Kernel reverse engineering (optional, research)
+
+Ghidra with the XEXLoaderWV loader opens `xboxkrnl.exe` dumped from your own console. Never commit kernel
+binaries or databases (`.gitignore` excludes them).

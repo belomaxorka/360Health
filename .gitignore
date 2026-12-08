@@ -36,3 +36,9 @@ XboxSDK/
 *.rep/
 xboxkrnl*.exe
 *.bin
+
+# CMake build trees
+build/
+
+# Probe logs from consoles (hold drive serial numbers)
+logs/

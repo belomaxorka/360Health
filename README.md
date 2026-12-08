@@ -4,6 +4,8 @@
 
 [![Platform](https://img.shields.io/badge/platform-Xbox%20360-107C10)](#)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Build](https://github.com/belomaxorka/360Health/actions/workflows/build.yml/badge.svg)](https://github.com/belomaxorka/360Health/actions/workflows/build.yml)
+[![Release](https://img.shields.io/github/v/release/belomaxorka/360Health?include_prereleases)](https://github.com/belomaxorka/360Health/releases)
 [![Status](https://img.shields.io/badge/status-research-orange)](docs/research.md)
 
 [Русская версия](README.ru.md)
@@ -16,13 +18,12 @@ health of the internal hard drive and the console itself:
 | Thermals | CPU / GPU / EDRAM / motherboard temperature | SMC (`HalSendSMCMessage`, cmd `0x07`) | known |
 | Console | SMC version, tilt, tray state, AV pack, power-on reason | SMC | known |
 | System | Kernel version, hardware flags | `XboxKrnlVersion`, `XboxHardwareInfo` | known |
-| HDD | Model, serial, firmware, capacity | ATA `IDENTIFY DEVICE` | **researching** |
-| HDD | S.M.A.R.T. attributes, thresholds, overall status | ATA `SMART` (`0xB0`) | **researching** |
+| HDD | Model, serial, firmware, capacity | ATA `IDENTIFY DEVICE` | ✅ works (RGH) |
+| HDD | S.M.A.R.T. attributes, thresholds, overall status | ATA `SMART` (`0xB0`) | ✅ works (RGH) |
 | DVD | Drive model / firmware | SCSI `INQUIRY` | planned |
 
-> ⚠️ **Project status: research.** No public homebrew reads S.M.A.R.T. on the Xbox 360 yet,
-> so the first milestone is [`probe`](probe/) — a log-only test executable that finds out
-> how ATA commands can reach the drive. See [docs/research.md](docs/research.md).
+> ⚠️ **Project status: research.** The [`probe`](probe/) already reads S.M.A.R.T. on a retail-kernel RGH
+> console through the kernel's `IOCTL_IDE_PASS_THROUGH`; the full app is next. See [docs/research.md](docs/research.md).
 
 ## Safety
 
@@ -35,14 +36,14 @@ security sector is never touched.
 
 - Xbox 360 able to run unsigned code: RGH, JTAG or DevGL.
 - Dashboard 2.0.17559 (the final Metro dashboard). Older dashboards are untested — see below.
-- To build: Visual Studio 2010 + Xbox 360 SDK (XDK). See [docs/BUILDING.md](docs/BUILDING.md).
-  The XDK is proprietary and is **not** part of this repository.
+- To build: Windows with WSL (Debian) or Linux, and the open-source [xsdk](https://github.com/xenosworks/xsdk)
+  toolchain. No Microsoft XDK needed. See [docs/BUILDING.md](docs/BUILDING.md).
 
 ## Compatibility
 
 | Hack | Dashboard | HDD | Status |
 |---|---|---|---|
-| RGH | 17559 (Metro) | Stock 500 GB | 🧪 testing first |
+| RGH | 17559 (Metro) | Stock 500 GB (Seagate ST500LM012) | ✅ works (probe 0.2.0+) |
 | DevGL (Zero Fuses) | 17559 (Metro) | — | ⏳ after RGH |
 | JTAG | any | any | ❔ untested |
 | any | NXE / Blades (pre-Metro) | any | ❔ untested — kernel internals may differ |
@@ -52,15 +53,17 @@ Tested on something not listed? Please open a [probe report](../../issues/new?te
 
 ## Usage (probe)
 
-1. Copy `probe.xex` (renamed to `default.xex` if you like) to a folder on the console, e.g. over FTP from Aurora.
-2. Launch it. It writes `probe.log` next to itself and returns to the dashboard.
+1. Copy `probe.xex` to a folder on the console, e.g. over FTP from Aurora.
+2. Launch it. It writes `probe.log` next to itself and shows a summary; **Back** exits.
 3. Grab `probe.log` over FTP and attach it to an issue.
 
 ## Roadmap
 
 - [x] Repository, build docs, research notes
-- [ ] `probe`: SMC dump, kernel info, device enumeration, ATA pass-through tests
-- [ ] Confirm a working ATA path on retail + DevGL kernels
+- [x] `probe`: SMC dump, kernel info, device enumeration, ATA pass-through tests
+- [x] Working ATA path on a retail kernel (RGH, 17559): IDENTIFY + SMART data/thresholds
+- [ ] Same on DevGL
+- [x] CI builds and tagged releases ([CHANGELOG](CHANGELOG.md))
 - [ ] Main app: HDD / Thermals / System tabs, report export
 - [ ] DVD drive info
 - [ ] Release builds
@@ -70,6 +73,8 @@ Tested on something not listed? Please open a [probe report](../../issues/new?te
 - [Free60 SMC documentation](https://free60.org/Hardware/Console/SMC/)
 - [landaire/LaunchCode](https://github.com/landaire/LaunchCode) — SMC usage reference
 - [jogolden/testdev](https://github.com/jogolden/testdev) — kernel export prototypes
+- [xenosworks/xsdk](https://github.com/xenosworks/xsdk) — the open-source SDK and toolchain 360Health builds with
+- [Xenia](https://github.com/xenia-project/xenia) — kernel export ordinals
 
 ## License
 
