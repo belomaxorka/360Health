@@ -10,6 +10,9 @@ No temperature readings from the SMC.
 
 [System]
 Kernel:            unknown
+Boot image:        not read
+Flash error:       could not open the flash: 0xC0000034
+DashLaunch:        not loaded
 SMC:               not available
 
 [DVD drive]

@@ -66,6 +66,11 @@ Board     76.7    50.0    90.0   BAD
 Kernel:            2.0.65535.65535
 Motherboard:       unknown
 Hardware flags:    0xFFFFFFFF (255 CPU threads, PCI bridge rev 0xFF)
+Boot flash:        eMMC
+Boot image:        Glitch2m (devkit CB)
+Bootloader:        CB 65535 + CB_B 65535 (flags 0xFFFF, built for unknown)
+Flash error:       no CB_B at 0x3FFFFF0 (magic FFFF); flash read at 0x3FFFFF0 failed: 0xC0000185, 0 bytes
+DashLaunch:        65535.65535 (build 65535, patches for kernel 65535)
 SMC version:       255.255
 Power-on reason:   0xFF
 Tray:              closing

@@ -199,6 +199,9 @@ int main(void)
 		HLOG_E("main: xboxkrnl.exe not found: nothing to read");
 	HLOG_T("main: == system ==");
 	system_read(&system_info);
+	HLOG_T("main: == flash ==");
+	flash_read(&system_info.flash);
+	dashlaunch_read(&system_info.dashlaunch);
 	hlog_step("smc: first temperature sample");
 	thermals_sample(&thermals);
 	HLOG_T("main: == disk ==");

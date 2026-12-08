@@ -566,6 +566,22 @@ static int32_t dvd_fields(int32_t x, int32_t y, int32_t row, const DvdInfo *dvd)
 	return y;
 }
 
+// The boot image as the CB's build names it, and DashLaunch if it runs; the report has the CB_B and any error.
+static int32_t boot_fields(int32_t x, int32_t y, int32_t row, const SystemInfo *system)
+{
+	char value[64];
+	const FlashInfo *flash = &system->flash;
+	if (flash->read)
+		snprintf(value, sizeof value, "%s, CB %u", boot_type_name(flash->type), flash->cb_build);
+	field(x, y, flash->read ? TEXT_ARGB : LABEL_ARGB, "Boot image", flash->read ? value : "not read");
+	y += row;
+	const DashLaunchInfo *dashlaunch = &system->dashlaunch;
+	if (dashlaunch->loaded)
+		snprintf(value, sizeof value, "%u.%02u", dashlaunch->major, dashlaunch->minor);
+	field(x, y, dashlaunch->loaded ? TEXT_ARGB : LABEL_ARGB, "DashLaunch", dashlaunch->loaded ? value : "not loaded");
+	return y + row;
+}
+
 // A row apart, with a gap more between the kernel's, the SMC's and the session's groups on a full screen.
 static void draw_system(const UiState *ui, const SystemInfo *system, uint64_t now_ms)
 {
@@ -580,18 +596,24 @@ static void draw_system(const UiState *ui, const SystemInfo *system, uint64_t no
 	field(x, y, system->kernel_known ? TEXT_ARGB : LABEL_ARGB, "Kernel", system->kernel_known ? value : "unknown");
 	y += row;
 	if (system->hardware_known) {
-		field(x, y, TEXT_ARGB, "Motherboard", board_name(system->hardware_flags));
+		snprintf(value, sizeof value, "%s, %s flash", board_name(system->hardware_flags),
+			flash_storage_name(system->hardware_flags));
+		field(x, y, TEXT_ARGB, "Motherboard", value);
 		y += row;
 		snprintf(value, sizeof value, "0x%08X", (unsigned)system->hardware_flags);
 		field(x, y, TEXT_ARGB, "Hardware flags", value);
 		y += row;
-		snprintf(value, sizeof value, "%u", system->cpus);
-		field(x, y, TEXT_ARGB, "CPU threads", value);
-		y += row;
-		snprintf(value, sizeof value, "0x%02X", system->pci_bridge_revision);
-		field(x, y, TEXT_ARGB, "PCI bridge rev", value);
-		y += row;
+		// The compact screen has no row to spare for these two; the report keeps them.
+		if (!frame.compact) {
+			snprintf(value, sizeof value, "%u", system->cpus);
+			field(x, y, TEXT_ARGB, "CPU threads", value);
+			y += row;
+			snprintf(value, sizeof value, "0x%02X", system->pci_bridge_revision);
+			field(x, y, TEXT_ARGB, "PCI bridge rev", value);
+			y += row;
+		}
 	}
+	y = boot_fields(x, y, row, system);
 	y += gap;
 	if (system->smc_known) {
 		snprintf(value, sizeof value, "%u.%u", system->smc_major, system->smc_minor);

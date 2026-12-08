@@ -51,6 +51,9 @@ Board     40.9    40.3    41.3   GOOD
 Kernel:            2.0.17559.0
 Motherboard:       Xenon
 Hardware flags:    0x00000223 (6 CPU threads, PCI bridge rev 0x02)
+Boot flash:        NAND
+Boot image:        not read
+DashLaunch:        not loaded
 SMC version:       1.51
 Power-on reason:   0x11
 Tray:              closed
