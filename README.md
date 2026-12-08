@@ -20,6 +20,7 @@ health of the internal hard drive and the console itself:
 | System | Kernel version, hardware flags | `XboxKrnlVersion`, `XboxHardwareInfo` | known |
 | HDD | Model, serial, firmware, capacity | ATA `IDENTIFY DEVICE` | ✅ works (RGH) |
 | HDD | S.M.A.R.T. attributes, thresholds, overall status | ATA `SMART` (`0xB0`) | ✅ works (RGH) |
+| HDD / SSD | Drive type (SSD, TRIM, rpm), SSD life used, data written | `IDENTIFY` words 169 / 217, ATA Device Statistics log (`SMART READ LOG`, log `04h`) | ✅ works (DevGL, Samsung SSD) |
 | DVD | Drive model / firmware | SCSI `INQUIRY` | planned |
 
 > ⚠️ **Project status: early.** 360Health reads S.M.A.R.T. on a retail-kernel RGH console through the kernel's
@@ -30,7 +31,7 @@ health of the internal hard drive and the console itself:
 
 360Health only ever sends **read-only** commands to the hard drive. The ATA layer has a
 hard-coded whitelist (`IDENTIFY DEVICE`, `SMART READ DATA`, `SMART READ THRESHOLDS`,
-`SMART RETURN STATUS`); anything else is rejected before it reaches the kernel. The drive's
+`SMART RETURN STATUS`, and `SMART READ LOG` for the log directory and the Device Statistics log only); anything else is rejected before it reaches the kernel. The drive's
 security sector is never touched.
 
 ## Requirements
@@ -56,8 +57,11 @@ Tested on something not listed? Please open a [probe report](../../issues/new?te
 
 1. Copy `360Health.xex` to a folder on the console, e.g. over FTP from Aurora.
 2. Launch it. Three tabs, each with a colour grade (green good, amber caution, red bad):
-   - **HDD**: model, serial, firmware, capacity, the drive's own SMART verdict, power-on time, sector counters and
-     the full SMART table, graded the way CrystalDiskInfo grades it;
+   - **HDD**: model, type (SSD with TRIM, or HDD with its rpm), serial, firmware, capacity, the drive's own SMART
+     verdict, power-on time, sector counters and the full SMART table, graded the way CrystalDiskInfo grades it;
+     for an SSD also **life used** and **data written**, from the drive's ATA Device Statistics log, or marked
+     approximate when they come from a vendor attribute (B1, CA, E7, E9; F1 on Samsung). An SSD's life used joins
+     the grade: caution from 90%, bad from 100%;
    - **Thermals**: CPU, GPU, EDRAM and board temperatures, refreshed every second, with the session's min / max and
      the last minute as a graph;
    - **System**: kernel, SMC version, power-on reason, tray, AV cable, orientation.
@@ -81,6 +85,7 @@ Tested on something not listed? Please open a [probe report](../../issues/new?te
 - [x] Same on DevGL
 - [x] CI builds and tagged releases ([CHANGELOG](CHANGELOG.md))
 - [x] Main app: HDD / Thermals / System tabs, health grades, live temperatures, report export (0.4.0)
+- [x] SSD health: drive type, life used, data written from the Device Statistics log (next release)
 - [ ] DVD drive info
 - [ ] Release builds
 

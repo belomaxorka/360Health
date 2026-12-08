@@ -91,11 +91,48 @@ typedef enum {
 	SMART_STATUS_FAILING,
 } SmartStatus;
 
+typedef enum {
+	DRIVE_TYPE_UNKNOWN,
+	DRIVE_TYPE_HDD,
+	DRIVE_TYPE_SSD,
+} DriveType;
+
+// Where a derived value came from: the ATA Device Statistics log, or a vendor SMART attribute (approximate).
+typedef enum {
+	SOURCE_NONE,
+	SOURCE_DEVICE_STATISTICS,
+	SOURCE_ATTRIBUTE,
+	// Only the attribute's raw number: its unit is not known for this model.
+	SOURCE_ATTRIBUTE_RAW,
+} ValueSource;
+
+enum { DEVSTAT_MAX_PAGES = 32 };
+
+// What the ATA Device Statistics log (ACS-3 A.5, log address 04h) gave; each value only if supported and valid.
+typedef struct {
+	bool read; // the log directory listed it and page 0 was read
+	uint8_t log_pages; // pages at log address 04h, from the SMART log directory
+	uint8_t pages[DEVSTAT_MAX_PAGES]; // page 0's list of supported pages
+	int page_count;
+	bool have_hours, have_written, have_read;
+	uint32_t power_on_hours;
+	uint64_t sectors_written, sectors_read; // logical sectors
+	bool have_temperature, have_highest, have_lowest;
+	int8_t temperature, highest, lowest; // degrees C, lifetime highest / lowest
+	bool have_used;
+	uint8_t percent_used; // Percentage Used Endurance Indicator, may exceed 100 (255 = above 254)
+	char note[64]; // why it stopped short, if it did
+} DeviceStatistics;
+
 typedef struct {
 	bool identified;
 	const char *path; // "handle" or "object": how the drive was reached
 	char model[41], serial[21], firmware[9];
 	uint64_t sectors;
+	uint32_t logical_sector_bytes;
+	DriveType type;
+	uint16_t rpm; // IDENTIFY word 217, for a rotating drive
+	bool trim;
 	bool smart_supported, smart_enabled;
 	SmartStatus smart_status;
 	bool have_smart, have_thresholds;
@@ -106,6 +143,16 @@ typedef struct {
 	// Some drives (Samsung SSDs) keep no lifetime range.
 	bool have_temperature_range;
 	uint8_t temperature_min, temperature_max;
+	// The temperature or its range came from the Device Statistics log, as SMART had none.
+	bool temperature_from_log, temperature_range_from_log;
+	DeviceStatistics devstat;
+	// Life used, in percent, and data written, in bytes (or the raw attribute value), with their sources.
+	bool have_wear;
+	uint16_t wear_percent;
+	ValueSource wear_source;
+	uint8_t wear_attribute;
+	ValueSource written_source;
+	uint64_t written_bytes, written_raw;
 	Grade grade;
 	char grade_reason[96];
 	char error[96];
@@ -118,6 +165,14 @@ const char *smart_status_name(SmartStatus status);
 void smart_raw_text(const SmartAttribute *attribute, char *out, size_t out_bytes);
 // The attribute with this id, or NULL.
 const SmartAttribute *smart_find(const DiskInfo *disk, uint8_t id);
+// "SSD (TRIM)", "HDD, 5400 rpm" or "unknown".
+void disk_type_text(const DiskInfo *disk, char *out, size_t out_bytes);
+// Life used with its source, e.g. "3%  (Device Statistics)" or "1%  (approx., attribute B1)"; "-" if unknown.
+void disk_wear_text(const DiskInfo *disk, char *out, size_t out_bytes);
+// Data written with its source, e.g. "230.4 GB  (Device Statistics)"; "-" if unknown.
+void disk_written_text(const DiskInfo *disk, char *out, size_t out_bytes);
+// Power-on hours from attribute 09, else from the Device Statistics log; false if neither has them.
+bool disk_power_on_hours(const DiskInfo *disk, uint32_t *hours);
 
 // ---- Diagnostics ----
 

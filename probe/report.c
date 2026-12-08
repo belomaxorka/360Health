@@ -55,6 +55,32 @@ static void write_thermals(FILE *file, const Thermals *thermals)
 	fprintf(file, "\n");
 }
 
+// What the ATA Device Statistics log gave, raw, to compare with the SMART attributes.
+static void write_device_statistics(FILE *file, const DiskInfo *disk)
+{
+	const DeviceStatistics *stats = &disk->devstat;
+	if (!stats->read) {
+		fprintf(file, "Device Statistics: %s\n", stats->note[0] ? stats->note : "not read");
+		return;
+	}
+	fprintf(file, "Device Statistics: pages");
+	for (int i = 0; i < stats->page_count; i++)
+		fprintf(file, " %02X", stats->pages[i]);
+	fprintf(file, " (log of %u pages)%s%s\n", stats->log_pages, stats->note[0] ? "; " : "", stats->note);
+	if (stats->have_hours)
+		fprintf(file, "  Power-on hours:          %lu\n", (unsigned long)stats->power_on_hours);
+	if (stats->have_written)
+		fprintf(file, "  Logical sectors written: %llu\n", (unsigned long long)stats->sectors_written);
+	if (stats->have_read)
+		fprintf(file, "  Logical sectors read:    %llu\n", (unsigned long long)stats->sectors_read);
+	if (stats->have_temperature)
+		fprintf(file, "  Temperature:             %d C\n", stats->temperature);
+	if (stats->have_highest && stats->have_lowest)
+		fprintf(file, "  Lifetime temperature:    %d to %d C\n", stats->lowest, stats->highest);
+	if (stats->have_used)
+		fprintf(file, "  Percentage used:         %u%%\n", stats->percent_used);
+}
+
 static void write_disk(FILE *file, const DiskInfo *disk)
 {
 	fprintf(file, "[Hard drive]  %s\n", grade_name(disk->grade));
@@ -73,11 +99,26 @@ static void write_disk(FILE *file, const DiskInfo *disk)
 		disk->smart_enabled ? "enabled" : "disabled");
 	fprintf(file, "Drive self-status: %s\n", smart_status_name(disk->smart_status));
 	fprintf(file, "Health:            %s (%s)\n", grade_name(disk->grade), disk->grade_reason);
+	char value[64];
+	disk_type_text(disk, value, sizeof value);
+	fprintf(file, "Type:              %s\n", value);
+	const char *temperature_source = disk->temperature_from_log ? ", Device Statistics" : "";
+	const char *range_source = disk->temperature_range_from_log ? ", range from Device Statistics" : "";
 	if (disk->have_temperature_range)
-		fprintf(file, "Temperature:       %u C (lifetime min %u, max %u)\n", disk->temperature,
-			disk->temperature_min, disk->temperature_max);
+		fprintf(file, "Temperature:       %u C (lifetime min %u, max %u%s%s)\n", disk->temperature,
+			disk->temperature_min, disk->temperature_max, temperature_source, range_source);
 	else if (disk->have_temperature)
-		fprintf(file, "Temperature:       %u C\n", disk->temperature);
+		fprintf(file, "Temperature:       %u C%s\n", disk->temperature,
+			disk->temperature_from_log ? " (Device Statistics)" : "");
+	uint32_t hours;
+	if (disk_power_on_hours(disk, &hours))
+		fprintf(file, "Power-on time:     %lu h%s\n", (unsigned long)hours,
+			smart_find(disk, 0x09) ? "" : " (Device Statistics)");
+	disk_wear_text(disk, value, sizeof value);
+	fprintf(file, "Life used:         %s\n", value);
+	disk_written_text(disk, value, sizeof value);
+	fprintf(file, "Data written:      %s\n", value);
+	write_device_statistics(file, disk);
 	if (!disk->have_smart) {
 		fprintf(file, "\n");
 		return;
@@ -118,8 +159,10 @@ bool report_export(const SystemInfo *system, const Thermals *thermals, const Dis
 	write_disk(file, disk);
 	write_thermals(file, thermals);
 	write_system(file, system);
-	fprintf(file, "Grades: HDD by SMART thresholds and sector counters (as CrystalDiskInfo); temperatures by rules of\n"
-		      "thumb, CPU/GPU/EDRAM caution from 80 C, bad from 90 C, board 60 C / 70 C.\n"
+	fprintf(file, "Grades: HDD by SMART thresholds and sector counters (as CrystalDiskInfo) and, for an SSD, life used\n"
+		      "(caution from 90%%, bad from 100%%); temperatures by rules of thumb, CPU/GPU/EDRAM caution from 80 C,\n"
+		      "bad from 90 C, board 60 C / 70 C. \"approx.\" values come from vendor SMART attributes, not the ATA\n"
+		      "Device Statistics log.\n"
 		      "https://github.com/belomaxorka/360Health\n");
 	const bool ok = !ferror(file);
 	if (fclose(file) != 0 || !ok) {

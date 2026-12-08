@@ -114,6 +114,8 @@ Step 2 starts only after step 1 gives a clean log (no hang, IDENTIFY matches the
 | 2026-12-08 | A: RGH, stock 500 GB | 2.0.17559.0 | 360Health 0.4.0 UI, live temps and report export work. Run 3 |
 | 2026-12-08 | B: DevGL, Samsung 870 EVO SSD | 2.0.17559.0 | Same ATA path works on DevGL and an SSD; composite gives 640x480. Runs 4-5 |
 | 2026-12-08 | A: RGH, stock 500 GB | 2.0.17559.0 | 4:3 over HDMI (1024x768): letterboxed, full layout. Run 6 |
+| 2026-12-09 | A: RGH, stock 500 GB | 2.0.17559.0 | `SMART READ LOG` works; the HDD has no Device Statistics log. Run 7 |
+| 2026-12-09 | B: DevGL, Samsung 870 EVO SSD | 2.0.17559.0 | Device Statistics pages 00 01 04 05 06 07; an 8-page (4 KB) read passes. Run 8 |
 
 ### Run 1 — 2026-12-08, console A (RGH, probe 0.2.0)
 
@@ -196,6 +198,64 @@ Step 2 starts only after step 1 gives a clean log (no hang, IDENTIFY matches the
 - On screen: black bars above and below, the picture centred, nothing cut off or squashed; the owner saw no problem
   (Aurora's own UI is letterboxed the same way). Report saved, 104 temperature samples, none failed; 323 SMC
   queries, 248 us on average, longest 458 us; clean exit (`exit: status 0`).
+
+### SMART READ LOG and the Device Statistics log (source: ACS-3)
+
+Checked against the T13 working draft **ACS-3 revision 5** (T13/2161-D, 2013-10-28; published as INCITS 522-2014),
+not from memory:
+
+- **Command** (7.48.7, table 134): `SMART READ LOG`, B0h with FEATURE D5h, PIO data-in. COUNT = the number of 512-byte
+  log pages; LBA 7:0 (the sector number register) = the log address; LBA 23:8 = C24Fh (cylinder high C2h, low 4Fh,
+  the SMART signature). The transfer **always starts at the log's first page, whatever COUNT asks**, so page n is
+  read by asking for n + 1 pages; COUNT above the size in the SMART log directory aborts.
+- **SMART log directory** (A.3, table A.4): a word at 0 (SMART Logging Version, 0001h with multi-page logs), then
+  the page count of log address n at byte 2n. Log 04h: byte 8.
+- **Log 04h, Device Statistics** (table A.2): read-only, reachable through both GPL and SMART logging (`GPL,SL`).
+- **Statistics** (tables A.7, A.8): one little-endian qword each; bits 63:56 flags (63 supported, 62 valid value,
+  61 normalized, 60 supports DSN, 59 monitored condition met), the value in 55:0. Each page starts with a header
+  qword: REVISION NUMBER in 15:0 (0 = page not supported), LOG PAGE NUMBER in 23:16. An unsupported page reads as
+  512 zero bytes.
+- **Page 00h** (table A.9): the number of entries at byte 8, the page numbers from byte 9, ascending.
+- **Page 01h, General** (table A.11): 8 power-on resets, 16 power-on hours (31:0), 24 logical sectors written (47:0),
+  32 write commands, 40 logical sectors read (47:0), 48 read commands, 56 date and time stamp.
+- **Page 05h, Temperature** (table A.15): signed bytes in 7:0; 8 current, 16 / 24 short / long-term average,
+  32 highest, 40 lowest (lifetime), ..., 88 specified maximum operating temperature.
+- **Page 07h, Solid State Device** (table A.14): 8 Percentage Used Endurance Indicator (7:0); vendor-specific
+  estimate, 100 = rated endurance used, may exceed 100, 255 = above 254.
+- **IDENTIFY** (7.12.7.70, 7.12.7.79, A.11.5.4): word 169 bit 0 TRIM supported; word 217 nominal media rotation rate,
+  0001h non-rotating, 0401h-FFFEh rpm, 0000h not reported.
+
+### Run 7 — 2026-12-09, console A (RGH, SSD-health build, still 0.4.1 in code; HDMI 1080p)
+
+- IDENTIFY word 217 = `0x1518` = **5400 rpm**, TRIM 0: shown as `HDD, 5400 rpm`.
+- `SMART READ LOG` of the directory (log 00h, 1 page) ✅ status 0. Version 0001h; pages per log: 01h 1 (summary error
+  log), 02h 2 (comprehensive error log), 06h 1 (self-test log), 09h 1 (selective self-test); **log 04h: 0 pages**.
+  The 2011 Seagate (Samsung-designed) HDD has **no Device Statistics log**, so page 0 was not read; life used and data
+  written show `-`, as the drive has neither page 1 nor an F1 attribute.
+- Health GOOD, temperature 42 °C (C2, lifetime 27-54), power-on 42 h. The full layout's 16 rows fit above the footer;
+  the owner saw no problem. Report saved; clean exit (`exit: status 0`).
+
+### Run 8 — 2026-12-09, console B (DevGL, SSD-health build, still 0.4.1 in code; composite 640x480)
+
+- Word 217 = `0x0001`, TRIM 1: `SSD (TRIM)`; 512-byte logical sectors (word 106).
+- Directory: log 04h has **8 pages**. Page 0 lists **00 01 04 05 06 07** (no 02 free fall, no 03 rotating media).
+- **An 8-page read (COUNT 8, 4 KB) through `IOCTL_IDE_PASS_THROUGH` works**: status 0, all eight pages logged. So the
+  pass-through is not limited to one sector.
+- Values (all with flags `C0` supported + valid; page 7's `E0` also marks it normalized), against the SMART table read
+  just before:
+
+  | Statistic | Device Statistics | SMART attribute |
+  |---|---|---|
+  | Power-on hours (page 1) | 31 | 09 raw 31 ✅ |
+  | Power-on resets (page 1) | 12 | 0C raw 12 ✅ |
+  | Logical sectors written (page 1) | 450,019,896 = 230.4 GB | F1 raw 450,017,464 ✅ (2,432 sectors apart: F1 lags or was read first) |
+  | Logical sectors read (page 1) | 635,137,504 = 325.2 GB | none |
+  | Temperature (page 5) | 31 °C, lifetime 29-44 °C, specified maximum 70 °C | BE 31 ✅, no range |
+  | Percentage used (page 7) | 0% | B1 normalized 100 → 0% ✅ |
+
+- So F1 counts 512-byte LBAs on this Samsung, as assumed for the fallback. The HDD tab shows `Life used 0%
+  (Device Statistics)`, `Data written 230.4 GB (Device Statistics)` and `31 °C (29-44, dev. stats)`; the compact
+  layout stayed inside its 51x19 cells; the owner saw no problem. Report saved; clean exit (`exit: status 0`).
 
 **Display modes (xsdk `src/display.c`).** On a progressive output (HDMI, VGA, component 480p/720p/1080p) xsdk draws
 1280x720 and the display scaler fills the output, letterboxed on a 4:3 screen (run 6: 1024x768 over HDMI): the full

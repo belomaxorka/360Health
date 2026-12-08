@@ -5,7 +5,24 @@ and versions follow [Semantic Versioning](https://semver.org/) (0.x: research, a
 
 ## [Unreleased]
 
+### Added
+- SSD health. The HDD tab (both layouts) and the report show the drive type from IDENTIFY (`SSD (TRIM)` from word 217
+  = 1 and word 169 bit 0, or `HDD, 5400 rpm`), the **life used** (%) and the **data written** (GB / TB), each with
+  its source.
+- ATA Device Statistics log (ACS-3, log `04h`): `SMART READ LOG` (`B0/D5`) joins the read-only whitelist, only for
+  the log directory (`00h`) and log `04h`. 360Health reads the directory, then page 0 if the log exists, then the
+  pages it lists among 1 (power-on hours, logical sectors written / read), 5 (temperature, lifetime highest / lowest)
+  and 7 (Percentage Used Endurance Indicator). Only values whose supported and valid bits are set are used; every
+  page read is logged in hex.
+- Fallbacks, marked approximate: life used from the normalized value of B1 (Samsung), CA (Crucial / Micron), E7 or
+  E9; data written from F1 × 512 B on Samsung drives, or F1's raw number for other models.
+- An SSD's life used joins the HDD grade: caution from 90%, bad from 100%; the reason names it.
+- The drive temperature (and its lifetime range) comes from the Device Statistics log when SMART has none.
+- The report lists the Device Statistics pages and their values.
+
 ### Changed
+- HDD tab: the full layout's rows are 23 px apart (were 26) to fit the new fields; the compact layout puts serial and
+  firmware, SMART and the self-check, and power-on time and cycles on one row each to stay within 51 x 19 cells.
 - CI uses the Node.js 24 releases of its actions (`checkout@v7`, `cache@v6`, `upload-artifact@v7`,
   `download-artifact@v8`); Node.js 20 is deprecated on GitHub Actions.
 

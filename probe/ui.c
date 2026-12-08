@@ -259,47 +259,92 @@ static void counter_field(int32_t x, int32_t y, const DiskInfo *disk, const char
 		label, value);
 }
 
-// The drive's fields from y, a row apart, and gap more before the counters.
+static Grade wear_grade(const DiskInfo *disk)
+{
+	if (!disk->have_wear)
+		return GRADE_UNKNOWN;
+	return disk->wear_percent >= 100 ? GRADE_BAD : disk->wear_percent >= 90 ? GRADE_CAUTION : GRADE_GOOD;
+}
+
+// The drive's fields from y, a row apart, and gap more before the counters. The compact layout has 13 rows for them,
+// so it puts serial and firmware, SMART and the self-check, and power-on time and cycles on one row each.
 static void hdd_fields(int32_t x, int32_t y, int32_t row, int32_t gap, const DiskInfo *disk)
 {
+	const bool compact = frame.compact;
 	char value[96];
 	field(x, y, TEXT_ARGB, "Model", disk->model);
 	y += row;
-	field(x, y, TEXT_ARGB, "Serial", disk->serial);
+	disk_type_text(disk, value, sizeof value);
+	field(x, y, disk->type == DRIVE_TYPE_UNKNOWN ? LABEL_ARGB : TEXT_ARGB, "Type", value);
 	y += row;
-	field(x, y, TEXT_ARGB, "Firmware", disk->firmware);
-	y += row;
+	if (compact) {
+		snprintf(value, sizeof value, "%s / %s", disk->serial, disk->firmware);
+		field(x, y, TEXT_ARGB, "Serial / firmware", value);
+		y += row;
+	} else {
+		field(x, y, TEXT_ARGB, "Serial", disk->serial);
+		y += row;
+		field(x, y, TEXT_ARGB, "Firmware", disk->firmware);
+		y += row;
+	}
 	snprintf(value, sizeof value, "%.1f GB", (double)disk->sectors * 512.0 / 1e9);
 	field(x, y, TEXT_ARGB, "Capacity", value);
-	y += row;
-	snprintf(value, sizeof value, "%s, %s", disk->smart_supported ? "supported" : "not supported",
-		disk->smart_enabled ? "enabled" : "disabled");
-	field(x, y, disk->smart_enabled ? TEXT_ARGB : CAUTION_ARGB, "SMART", value);
 	y += row;
 	Grade self_check = GRADE_UNKNOWN;
 	if (disk->smart_status == SMART_STATUS_PASSED)
 		self_check = GRADE_GOOD;
 	else if (disk->smart_status == SMART_STATUS_FAILING)
 		self_check = GRADE_BAD;
-	field(x, y, grade_argb(self_check), "Drive self-check", smart_status_name(disk->smart_status));
-	y += row;
-	if (disk->have_temperature_range)
+	if (compact) {
+		snprintf(value, sizeof value, "%s%s", smart_status_name(disk->smart_status),
+			!disk->smart_supported ? ", SMART not supported" : !disk->smart_enabled ? ", SMART disabled" : "");
+		field(x, y, disk->smart_enabled ? grade_argb(self_check) : CAUTION_ARGB, "Drive self-check", value);
+		y += row;
+	} else {
+		snprintf(value, sizeof value, "%s, %s", disk->smart_supported ? "supported" : "not supported",
+			disk->smart_enabled ? "enabled" : "disabled");
+		field(x, y, disk->smart_enabled ? TEXT_ARGB : CAUTION_ARGB, "SMART", value);
+		y += row;
+		field(x, y, grade_argb(self_check), "Drive self-check", smart_status_name(disk->smart_status));
+		y += row;
+	}
+	if (disk->have_temperature_range && (disk->temperature_from_log || disk->temperature_range_from_log))
+		snprintf(value, sizeof value, "%u " DEGREES "C  (%u-%u, dev. stats)", disk->temperature,
+			disk->temperature_min, disk->temperature_max);
+	else if (disk->have_temperature_range)
 		snprintf(value, sizeof value, "%u " DEGREES "C  (lifetime %u-%u)", disk->temperature, disk->temperature_min,
 			disk->temperature_max);
 	else
-		snprintf(value, sizeof value, "%u " DEGREES "C", disk->temperature);
+		snprintf(value, sizeof value, "%u " DEGREES "C%s", disk->temperature,
+			disk->temperature_from_log ? "  (dev. stats)" : "");
 	field(x, y, disk->have_temperature ? TEXT_ARGB : LABEL_ARGB, "Temperature", disk->have_temperature ? value : "-");
 	y += row;
-	const SmartAttribute *hours = smart_find(disk, 0x09);
-	if (hours) {
-		const uint32_t h = (uint32_t)hours->raw;
-		snprintf(value, sizeof value, "%lu h (%.1f days)", (unsigned long)h, (double)h / 24.0);
-	}
-	field(x, y, hours ? TEXT_ARGB : LABEL_ARGB, "Power-on time", hours ? value : "-");
-	y += row;
+	uint32_t hours = 0;
+	const bool have_hours = disk_power_on_hours(disk, &hours);
 	const SmartAttribute *cycles = smart_find(disk, 0x0C);
-	snprintf(value, sizeof value, "%lu", cycles ? (unsigned long)(uint32_t)cycles->raw : 0ul);
-	field(x, y, cycles ? TEXT_ARGB : LABEL_ARGB, "Power cycles", cycles ? value : "-");
+	if (compact) {
+		if (cycles)
+			snprintf(value, sizeof value, "%lu h, %lu cycles", (unsigned long)hours,
+				(unsigned long)(uint32_t)cycles->raw);
+		else
+			snprintf(value, sizeof value, "%lu h", (unsigned long)hours);
+		field(x, y, have_hours ? TEXT_ARGB : LABEL_ARGB, "Power-on time", have_hours ? value : "-");
+		y += row;
+	} else {
+		snprintf(value, sizeof value, "%lu h (%.1f days)", (unsigned long)hours, (double)hours / 24.0);
+		field(x, y, have_hours ? TEXT_ARGB : LABEL_ARGB, "Power-on time", have_hours ? value : "-");
+		y += row;
+		snprintf(value, sizeof value, "%lu", cycles ? (unsigned long)(uint32_t)cycles->raw : 0ul);
+		field(x, y, cycles ? TEXT_ARGB : LABEL_ARGB, "Power cycles", cycles ? value : "-");
+		y += row;
+	}
+	disk_wear_text(disk, value, sizeof value);
+	const Grade wear = wear_grade(disk);
+	field(x, y, wear == GRADE_UNKNOWN ? LABEL_ARGB : wear == GRADE_GOOD ? TEXT_ARGB : grade_argb(wear), "Life used",
+		value);
+	y += row;
+	disk_written_text(disk, value, sizeof value);
+	field(x, y, disk->written_source == SOURCE_NONE ? LABEL_ARGB : TEXT_ARGB, "Data written", value);
 	y += row + gap;
 	counter_field(x, y, disk, "Reallocated", 0x05);
 	y += row;
@@ -369,7 +414,7 @@ static void draw_hdd(const UiState *ui, const DiskInfo *disk)
 	const int32_t y = hdd_verdict(MARGIN, CONTENT_Y, disk);
 	if (!disk->identified)
 		return;
-	hdd_fields(MARGIN, y, 26, 10, disk);
+	hdd_fields(MARGIN, y, 23, 8, disk);
 	smart_table(620, CONTENT_Y, 23, 24, 12, ui, disk);
 }
 
