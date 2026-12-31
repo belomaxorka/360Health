@@ -5,6 +5,13 @@ and versions follow [Semantic Versioning](https://semver.org/) (0.x: research, a
 
 ## [Unreleased]
 
+### Added
+- Releases carry `silverdash-app.json`, the manifest the
+  [Silverdash360 store](https://digiex.github.io/Silverdash360-Store/) lists 360Health from.
+
+### Changed
+- CI publishes full releases instead of pre-releases, which the store skips.
+
 ## [0.6.0] - 2026-12-09
 
 Motherboard revision, DVD drive model and firmware, and the boot image (JTAG/RGH1/RGH2/RGH3) with the DashLaunch
