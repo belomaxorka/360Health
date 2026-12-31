@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "name": "360Health",
+  "category": "apps",
+  "format": "xex",
+  "summary": "Hard drive S.M.A.R.T. and console health monitor. Read-only.",
+  "launch": "360Health.xex",
+  "license": "MIT"
+}

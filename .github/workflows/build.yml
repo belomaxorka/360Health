@@ -129,6 +129,10 @@ jobs:
           ' CHANGELOG.md > notes.md
           test -s notes.md || echo "See CHANGELOG.md." > notes.md
           cat notes.md
+          # What the Silverdash360 store reads from the release; the fixed fields are in .github/silverdash-app.json.
+          jq --arg version "$version" --arg package "360Health-$version.zip" \
+            '. + {version: $version, package: $package}' .github/silverdash-app.json > silverdash-app.json
+          cat silverdash-app.json
 
       - name: Publish release
         env:
@@ -136,4 +140,4 @@ jobs:
         run: |
           version="${GITHUB_REF_NAME#v}"
           gh release create "$GITHUB_REF_NAME" "360Health-$version.zip" dist/360Health.xex dist/360Health-debug.xex \
-            --title "360Health $version" --notes-file notes.md --prerelease --verify-tag
+            silverdash-app.json --title "360Health $version" --notes-file notes.md --latest --verify-tag
